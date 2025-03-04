@@ -1,16 +1,14 @@
 """"This module calculates orderblocks based on data from the database."""
-import sqlite3
+
 import pandas as pd
 from core.setings import timeframes
+from core.db import conn
 
 # Get data from database.
-def calculate_order_block(timeframe):
-    db_filename = "btc_data.db"
-    conn = sqlite3.connect(db_filename)
+def calculate_order_blocks(timeframe):
     timeframe_table = f"btc_usdt_{timeframe}" 
     query = f"SELECT timestamp, open, high, low, close, volume FROM {timeframe_table}"
     df = pd.read_sql(query, conn)
-    conn.close()
 
     df.insert(0, 'number', range(1, len(df) + 1))
 
@@ -49,7 +47,6 @@ def calculate_order_block(timeframe):
     order_block = order_block.drop(indexes_to_remove)
 
     # Connect to the database
-    conn = sqlite3.connect(db_filename)
     create_table_query = f"""
     CREATE TABLE IF NOT EXISTS order_block_btc_{timeframe} (
         timestamp INTEGER PRIMARY KEY,
@@ -62,13 +59,10 @@ def calculate_order_block(timeframe):
     """
     conn.execute(create_table_query)
     order_block.to_sql(f"order_block_btc_{timeframe}", conn, if_exists="replace", index=False)
-    conn.close()
 
-    excel_filename = f"order_block_btc_{timeframe}.xlsx"
 
-    # Write the order_block dataframe to an Excel file
-    # with pd.ExcelWriter(excel_filename, engine="openpyxl") as writer:
-    #     order_block.to_excel(writer, sheet_name=f"btc_{timeframe}", index=False)
 
-for timeframe in timeframes:
-    calculate_order_block(timeframe)
+
+if __name__ == "__main__":
+    for timeframe in timeframes:
+        calculate_order_blocks(timeframe)

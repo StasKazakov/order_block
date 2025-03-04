@@ -1,13 +1,12 @@
 import sqlite3
 import pandas as pd
 from core.functions import get_current_price
-
-db_filename = "btc_data.db"
+from core.setings import db_filename
 
 conn = sqlite3.connect(db_filename)
 cursor = conn.cursor()
 
-# Создаем таблицу signals, если она еще не существует
+# Create a table signals if it doesn't exist.
 cursor.execute("""
     CREATE TABLE IF NOT EXISTS signals (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,13 +59,26 @@ while True:
     conn = sqlite3.connect(db_filename)
     cursor = conn.cursor()
 
-    # Предположим, что структура таблицы signals уже существует и соответствует структуре df_signals
+    
     for _, row in df_signals.iterrows():
         cursor.execute("""
             INSERT INTO signals (type, time_price, dataframe, high, low, current_price,  signals)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (row["type"], row["time_price"], row["dataframe"], row["high"], row["low"], row["current_price"], row["signals"]))
 
+    conn.commit()
+
+    # Function to delete dubles of a signal
+    cursor.execute("""
+        DELETE FROM signals
+        WHERE id IN (
+            SELECT id FROM (
+                SELECT id, type, signals, LAG(signals) OVER (PARTITION BY type ORDER BY time_price) as prev_signal
+                FROM signals
+            ) WHERE signals = prev_signal
+        )
+    """)
+    
     conn.commit()
     conn.close()
     

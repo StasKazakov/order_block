@@ -1,13 +1,11 @@
 """"This module defines the buy/sell order block type"""
 import sqlite3
 import pandas as pd
-from openpyxl import Workbook
 from core.models import OrderCandle, Candle, OrderBlock
-from core.setings import timeframes
+from core.setings import timeframes, db_filename
   
 # Connecting to the database
 def check_order_block(timeframe):
-    db_filename = "btc_data.db"
     conn = sqlite3.connect(db_filename)
 
     # Loading data from two tables into a DataFrame
@@ -93,11 +91,7 @@ def check_order_block(timeframe):
     for ob in order_blocks:
         print(type(ob.low))
 
-    print(f"После объединения: {len(order_blocks)}")
-
     order_blocks = order_blocks[-10:]
-
-    print(f"Итоговое количество order_blocks: {len(order_blocks)}")
 
     # Создание DataFrame из списка ордер-блоков
     order_blocks_df = pd.DataFrame.from_records(
@@ -105,7 +99,7 @@ def check_order_block(timeframe):
         columns=['timestamp', 'high', 'low', 'type']
     )
 
-    # Запись данных в базу данных
+    # Writing order_blocks in database.
     order_blocks_df.to_sql(f'check_order_blocks_{timeframe}', conn, if_exists='replace', index=False)
     conn.close()
     
