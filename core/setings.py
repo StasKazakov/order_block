@@ -11,6 +11,13 @@ table_names = {
     "4h": "btc_usdt_4h"
 }
 
+check_tables = {
+    "5m": "check_order_blocks_5m",
+    "15m": "check_order_blocks_15m",
+    "1h": "check_order_blocks_1h",
+    "4h": "check_order_blocks_4h" 
+}
+
 db_filename = "btc_data.db"
 
 binance = ccxt.binance({"options": {"defaultType": "future"}})

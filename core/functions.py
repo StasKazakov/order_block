@@ -4,6 +4,8 @@ from core.setings import db_filename
 import pandas as pd
 from tools.calculate_order_blocks import calculate_order_blocks
 from check_order_block_type import check_order_block
+from actual_order_blocks import actual_order_blocks
+from closest_order_blocks import get_closest_orderblocks
 
 # Function to get the current BTC price and timestamp at the futures market
 def get_current_price():
@@ -94,6 +96,9 @@ def refresh_order_block_after_broken(signal):
 def refresh_order_block_after_new_candle(tf):
     calculate_order_blocks(tf)
     check_order_block(tf)
+    actual_order_blocks(tf)
+    get_closest_orderblocks()
+
 
 
 

@@ -67,7 +67,8 @@ while True:
             df_candle = pd.DataFrame([last_candle], columns=["timestamp", "open", "high", "low", "close", "volume"])
             df_candle["timestamp"] = pd.to_datetime(df_candle["timestamp"], unit="ms")
             save_candle_to_db(tf, df_candle)
-            refresh_order_block_after_new_candle(tf, df_candle)
+            # We need refresh orderblocks after getting new candle.
+            refresh_order_block_after_new_candle(tf)
 
             print(f"{tf}:\n{df_candle}\n")
 

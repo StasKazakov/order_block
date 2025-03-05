@@ -2,10 +2,7 @@ import sqlite3
 import pandas as pd
 
 def export_to_excel(db_filename: str, excel_filename: str):
-    """
-    Export all tables from an SQLite database to an Excel file,
-    creating separate sheets for each table.
-    """
+    
     try:
         # Connect to the SQLite database
         conn = sqlite3.connect(db_filename)
