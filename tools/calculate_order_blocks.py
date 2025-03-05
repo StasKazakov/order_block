@@ -2,10 +2,12 @@
 
 import pandas as pd
 from core.setings import timeframes
-from core.db import conn
+from core.db import get_cursor, close_connection
+from core.setings import db_filename
 
 # Get data from database.
 def calculate_order_blocks(timeframe):
+    conn, cursor = get_cursor(db_filename)
     timeframe_table = f"btc_usdt_{timeframe}" 
     query = f"SELECT timestamp, open, high, low, close, volume FROM {timeframe_table}"
     df = pd.read_sql(query, conn)
@@ -60,7 +62,7 @@ def calculate_order_blocks(timeframe):
     conn.execute(create_table_query)
     order_block.to_sql(f"order_block_btc_{timeframe}", conn, if_exists="replace", index=False)
 
-
+    close_connection()
 if __name__ == "__main__":
     for timeframe in timeframes:
         calculate_order_blocks(timeframe)
