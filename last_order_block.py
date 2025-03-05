@@ -1,8 +1,7 @@
 import sqlite3
 import pandas as pd
+from core.setings import db_filename
 
-# Подключение к базе данных
-db_filename = "btc_data.db"
 conn = sqlite3.connect(db_filename)
 
 # Список таблиц и соответствующих временных интервалов

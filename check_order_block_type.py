@@ -88,8 +88,6 @@ def check_order_block(timeframe):
     sell_order_blocks = sell_order_blocks[-5:]
 
     order_blocks = buy_order_blocks + sell_order_blocks
-    for ob in order_blocks:
-        print(type(ob.low))
 
     order_blocks = order_blocks[-10:]
 

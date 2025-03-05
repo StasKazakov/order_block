@@ -61,8 +61,6 @@ def calculate_order_blocks(timeframe):
     order_block.to_sql(f"order_block_btc_{timeframe}", conn, if_exists="replace", index=False)
 
 
-
-
 if __name__ == "__main__":
     for timeframe in timeframes:
         calculate_order_blocks(timeframe)

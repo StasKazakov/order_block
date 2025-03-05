@@ -1,7 +1,8 @@
 import sqlite3
 import pandas as pd
-from core.functions import get_current_price
+from core.functions import get_current_price, refresh_order_block_after_broken
 from core.setings import db_filename
+
 
 conn = sqlite3.connect(db_filename)
 cursor = conn.cursor()
@@ -28,6 +29,7 @@ while True:
 
     query = "SELECT * FROM closest_orderblocks"
     df_signals = pd.read_sql(query, conn)
+    
 
     conn.close()
 
@@ -53,8 +55,12 @@ while True:
         axis=1
     )
 
+    broken_order_block_signals = df_signals[df_signals["signals"].isin([11, -11])]
 
-    print(df_signals)
+    # Delete broken order block from closest orderblocks and orderblocks_all, and add new orderblock
+    # from orderblocks_all to closest orderblocks.
+    if not broken_order_block_signals.empty:
+        refresh_order_block_after_broken(broken_order_block_signals)
 
     conn = sqlite3.connect(db_filename)
     cursor = conn.cursor()

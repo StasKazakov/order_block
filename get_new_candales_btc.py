@@ -3,6 +3,7 @@ import ccxt
 import pandas as pd
 import sqlite3
 from core.setings import timeframes, currency_pair, table_names, db_filename
+from core.functions import refresh_order_block_after_new_candle
 
 
 exchange = ccxt.binance({
@@ -66,6 +67,7 @@ while True:
             df_candle = pd.DataFrame([last_candle], columns=["timestamp", "open", "high", "low", "close", "volume"])
             df_candle["timestamp"] = pd.to_datetime(df_candle["timestamp"], unit="ms")
             save_candle_to_db(tf, df_candle)
+            refresh_order_block_after_new_candle(tf, df_candle)
 
             print(f"{tf}:\n{df_candle}\n")
 

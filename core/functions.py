@@ -1,4 +1,9 @@
 import ccxt
+import sqlite3
+from core.setings import db_filename
+import pandas as pd
+from tools.calculate_order_blocks import calculate_order_blocks
+from check_order_block_type import check_order_block
 
 # Function to get the current BTC price and timestamp at the futures market
 def get_current_price():
@@ -11,3 +16,84 @@ def get_current_price():
     timestamp = ticker["timestamp"]
 
     return current_price, timestamp
+
+def delete_broken_order_block(signal): 
+    conn = sqlite3.connect(db_filename)
+    print(signal)
+    
+    # Load the closest_orderblocks table into a DataFrame
+    query = "SELECT * FROM closest_orderblocks"
+    df_closest_orderblocks = pd.read_sql(query, conn)
+    
+    # Find matching rows where both 'dataframe' and 'type' match
+    df_broken_order_block = df_closest_orderblocks[
+        (df_closest_orderblocks["dataframe"] == signal["dataframe"]) & 
+        (df_closest_orderblocks["type"] == signal["type"])
+    ]
+    
+    if not df_broken_order_block.empty:
+        # Delete matching rows from the database
+        delete_query = """
+        DELETE FROM closest_orderblocks 
+        WHERE dataframe = ? AND type = ?
+        """
+        conn.execute(delete_query, (signal["dataframe"], signal["type"]))
+        conn.commit()
+    
+    conn.close()
+    
+    return df_broken_order_block
+
+
+def get_new_order_block_after_broken(df_broken_order_block):
+    conn = sqlite3.connect(db_filename)
+    
+    # Load all order blocks
+    query = "SELECT * FROM all_orderblocks"
+    df_all_orderblocks = pd.read_sql(query, conn)
+    
+    for _, broken_block in df_broken_order_block.iterrows():
+        orderblock_type = broken_block["type"]
+        timeframe = broken_block["dataframe"]
+        
+        # Filter matching order blocks by type and timeframe
+        matching_blocks = df_all_orderblocks[
+            (df_all_orderblocks["type"] == orderblock_type) & 
+            (df_all_orderblocks["dataframe"] == timeframe)
+        ]
+        
+        if not matching_blocks.empty:
+            if orderblock_type == "buy":
+                # Find the order block with the highest "high"
+                new_order_block = matching_blocks.loc[matching_blocks["high"].idxmax()]
+            else:  # "sell"
+                # Find the order block with the lowest "low"
+                new_order_block = matching_blocks.loc[matching_blocks["low"].idxmin()]
+            
+            # Insert the new closest order block into the table
+            insert_query = """
+            INSERT INTO closest_orderblocks (timestamp, high, low, type, dataframe, currency) 
+            VALUES (?, ?, ?, ?, ?, ?)
+            """
+            conn.execute(insert_query, (
+                new_order_block["timestamp"], new_order_block["high"], new_order_block["low"], 
+                new_order_block["type"], new_order_block["dataframe"], new_order_block["currency"]
+            ))
+            conn.commit()
+    
+    conn.close()
+
+
+def refresh_order_block_after_broken(signal):
+    df_broken_order_block = delete_broken_order_block(signal)
+    
+    if not df_broken_order_block.empty:
+        get_new_order_block_after_broken(df_broken_order_block)
+
+
+def refresh_order_block_after_new_candle(tf):
+    calculate_order_blocks(tf)
+    check_order_block(tf)
+
+
+
