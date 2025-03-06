@@ -30,8 +30,8 @@ def delete_broken_order_block(signal):
     
     # Find matching rows where both 'dataframe' and 'type' match
     df_broken_order_block = df_closest_orderblocks[
-        (df_closest_orderblocks["dataframe"] == signal["dataframe"]) & 
-        (df_closest_orderblocks["type"] == signal["type"])
+        (df_closest_orderblocks["dataframe"].values == signal["dataframe"].values) & 
+        (df_closest_orderblocks["type"].values == signal["type"].values)
     ]
     
     if not df_broken_order_block.empty:
@@ -40,7 +40,7 @@ def delete_broken_order_block(signal):
         DELETE FROM closest_orderblocks 
         WHERE dataframe = ? AND type = ?
         """
-        conn.execute(delete_query, (signal["dataframe"], signal["type"]))
+        conn.execute(delete_query, (signal["dataframe"].iloc[0], signal["type"].iloc[0]))
         conn.commit()
     
     conn.close()

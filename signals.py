@@ -54,7 +54,7 @@ while True:
                 row["signals"] if "signals" in df_signals.columns else None, 
         axis=1
     )
-
+    
     broken_order_block_signals = df_signals[df_signals["signals"].isin([11, -11])]
 
     # Delete broken order block from closest orderblocks and orderblocks_all, and add new orderblock
