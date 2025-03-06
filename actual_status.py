@@ -1,6 +1,7 @@
 import pandas as pd
 from core.setings import db_filename, timeframes
 from core.db import get_cursor, close_connection
+from core.functions import get_last_stach
 
 def get_actual_status(timeframe):
     conn, cursor = get_cursor(db_filename)
@@ -17,7 +18,8 @@ def get_actual_status(timeframe):
             order_bull REAL,
             order_bear REAL,
             tm_distance REAL,
-            actual_status REAL
+            actual_status REAL,
+            stoch REAL
         )
     """)
 
@@ -57,6 +59,8 @@ def get_actual_status(timeframe):
         else:
             actual_status = 0
 
+    stoch = get_last_stach(timeframe)
+
 
     data.append({
             "timeframe": timeframe,
@@ -67,7 +71,8 @@ def get_actual_status(timeframe):
             "order_bull": order_bull,   
             "order_bear": order_bear,   
             "tm_distance": tm_distance,  
-            "actual_status": actual_status 
+            "actual_status": actual_status,
+            "stoch": stoch 
         })
     
     df_actual_status = pd.DataFrame(data)
@@ -75,16 +80,6 @@ def get_actual_status(timeframe):
     # Записываем DataFrame в базу данных
     df_actual_status.to_sql(table_name, conn, if_exists='replace', index=False)
     print(f"Data for timeframe {timeframe} saved to the database.")
-
-    
-
-
-
-
-
-
-
-
 
 
     conn.commit()

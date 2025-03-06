@@ -1,11 +1,12 @@
 import ccxt
 import sqlite3
-from core.setings import db_filename
+from core.setings import db_filename, timeframes
 import pandas as pd
 from tools.calculate_order_blocks import calculate_order_blocks
 from check_order_block_type import check_order_block
 from actual_order_blocks import actual_order_blocks
 from closest_order_blocks import get_closest_orderblocks
+from core.db import get_cursor, close_connection
 
 # Function to get the current BTC price and timestamp at the futures market
 def get_current_price():
@@ -98,6 +99,26 @@ def refresh_order_block_after_new_candle(tf):
     check_order_block(tf)
     actual_order_blocks(tf)
     get_closest_orderblocks()
+
+def get_last_stach(timeframe):
+    conn, cursor = get_cursor(db_filename)
+    timeframe_table = f"stoch_btc_{timeframe}"
+    query = f"""
+    SELECT timestamp, currency, timeframe, slowk, signal
+    FROM {timeframe_table}
+    ORDER BY timestamp DESC
+    LIMIT 1
+"""
+    df_stoch_latest = pd.read_sql(query, conn)
+
+
+    stoch_latest = df_stoch_latest['signal'].iloc[0] if not df_stoch_latest.empty else None
+
+    return stoch_latest
+
+if __name__ == "__main__":
+    for timeframe in timeframes:
+        get_last_stach(timeframe)
 
 
 
