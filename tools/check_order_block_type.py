@@ -1,12 +1,14 @@
 """"This module defines the buy/sell order block type"""
-import sqlite3
+
 import pandas as pd
 from core.models import OrderCandle, Candle, OrderBlock
 from core.setings import timeframes, db_filename
+from core.db import get_cursor, close_connection
   
 # Connecting to the database
 def check_order_block(timeframe):
-    conn = sqlite3.connect(db_filename)
+
+    conn, cursor = get_cursor(db_filename)
 
     # Loading data from two tables into a DataFrame
     query_order_blocks = f"""SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"""
@@ -82,8 +84,6 @@ def check_order_block(timeframe):
     buy_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "buy"]
     sell_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "sell"]
 
-    print(f"Всего Buy: {len(buy_order_blocks)}, Sell: {len(sell_order_blocks)}")
-
     buy_order_blocks = buy_order_blocks[-5:]
     sell_order_blocks = sell_order_blocks[-5:]
 
@@ -91,7 +91,7 @@ def check_order_block(timeframe):
 
     order_blocks = order_blocks[-10:]
 
-    # Создание DataFrame из списка ордер-блоков
+    # Creating a DataFrame from a list of order blocks
     order_blocks_df = pd.DataFrame.from_records(
         [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks],
         columns=['timestamp', 'high', 'low', 'type']
@@ -99,9 +99,11 @@ def check_order_block(timeframe):
 
     # Writing order_blocks in database.
     order_blocks_df.to_sql(f'check_order_blocks_{timeframe}', conn, if_exists='replace', index=False)
-    conn.close()
-    
 
-for timeframe in timeframes:
-    check_order_block(timeframe)
+    close_connection()
+
+
+if __name__ == "__main__":
+    for timeframe in timeframes:
+        check_order_block(timeframe)
     

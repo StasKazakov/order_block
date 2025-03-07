@@ -3,9 +3,9 @@ import sqlite3
 from core.setings import db_filename, timeframes
 import pandas as pd
 from tools.calculate_order_blocks import calculate_order_blocks
-from check_order_block_type import check_order_block
-from actual_order_blocks import actual_order_blocks
-from closest_order_blocks import get_closest_orderblocks
+from tools.check_order_block_type import check_order_block
+from tools.actual_order_blocks import actual_order_blocks
+from tools.closest_order_blocks import get_closest_orderblocks
 from core.db import get_cursor, close_connection
 
 # Function to get the current BTC price and timestamp at the futures market

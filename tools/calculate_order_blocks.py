@@ -30,22 +30,22 @@ def calculate_order_blocks(timeframe):
     df_max_volume = df[df["volume"] == df["max_volume"]].drop(columns=["max_volume"])
     order_block = df_longest_candles.merge(df_max_volume, on=["number", "timestamp", "open", "high", "low", "close", "volume"])
 
-    # Создаем список индексов, которые нужно удалить
+    # Create a list of indexes to remove
     indexes_to_remove = []
 
-    # Проходим по всем строкам в order_block
+    # Iterate through all rows in order_block
     for i in range(1, len(order_block)):
-        # Проверяем разницу по номерам между текущей и предыдущей свечой
+        # Check the difference in numbers between the current and previous candlestick
         if abs(order_block.iloc[i]['number'] - order_block.iloc[i-1]['number']) < 5:
-            # Сравниваем объемы двух свечей
+            # Compare the volumes of the two candlesticks
             if order_block.iloc[i]['volume'] < order_block.iloc[i-1]['volume']:
-                # Если объем текущей свечи меньше, добавляем ее индекс в список на удаление
+                # If the volume of the current candlestick is smaller, add its index to the removal list
                 indexes_to_remove.append(i)
             else:
-                # Если объем предыдущей свечи меньше, добавляем ее индекс в список на удаление
+                # If the volume of the previous candlestick is smaller, add its index to the removal list
                 indexes_to_remove.append(i-1)
 
-    # Удаляем строки с индексами, которые нужно удалить
+    # Remove rows with the indexes that need to be deleted
     order_block = order_block.drop(indexes_to_remove)
 
     # Connect to the database
@@ -63,6 +63,9 @@ def calculate_order_blocks(timeframe):
     order_block.to_sql(f"order_block_btc_{timeframe}", conn, if_exists="replace", index=False)
 
     close_connection()
+
+
+
 if __name__ == "__main__":
     for timeframe in timeframes:
         calculate_order_blocks(timeframe)

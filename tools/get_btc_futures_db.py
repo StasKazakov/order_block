@@ -8,7 +8,9 @@ from datetime import datetime, timedelta
 
 
 def get_btc_futures_db():
+
     conn, cursor = get_cursor(db_filename)
+
     # Iterate over each timeframe
     for timeframe, table_name in table_names.items():
         print(f"Fetching data for {timeframe}...")
@@ -54,8 +56,7 @@ def get_btc_futures_db():
         except Exception as e:
             print(f"Error fetching data for {timeframe}: {e}")
 
-    
-    print(f"All data successfully saved")
+
     close_connection()
 
 if __name__ == "__main__":

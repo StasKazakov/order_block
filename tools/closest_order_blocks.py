@@ -1,10 +1,10 @@
 import pandas as pd
-import sqlite3
 from core.setings import db_filename
+from core.db import get_cursor, close_connection
 
 def get_closest_orderblocks():
-    # Connect to the SQLite database
-    conn = sqlite3.connect(db_filename)
+    
+    conn, cursor = get_cursor(db_filename)
     
     # Read data from the orderblocks_all table
     query = f"SELECT timestamp, high, low, type, dataframe, currency FROM {'orderblocks_all'}"
@@ -29,10 +29,10 @@ def get_closest_orderblocks():
 
     # Write the result to the closest_orderblocks table, replacing any existing data
     df_closest_orderblocks.to_sql("closest_orderblocks", conn, if_exists="replace", index=False)
-    print(df_closest_orderblocks)
+
     # Commit and close the connection
     conn.commit()
-    conn.close()
+    close_connection()
 
 if __name__ == "__main__":
     get_closest_orderblocks()
