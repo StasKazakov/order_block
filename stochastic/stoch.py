@@ -21,8 +21,6 @@ def calculate_stoch(timeframe):
     df_stoch['slowk'] = df_stoch['slowk'].round(2)
     df_stoch['signal'] = df_stoch['slowk'].apply(lambda x: -1 if x > 80 else (1 if x < 20 else 0))
     
-    print(df_stoch)
-
     create_table_query = f"""
     CREATE TABLE IF NOT EXISTS stoch_btc_{timeframe} (
         timestamp INTEGER PRIMARY KEY,
@@ -34,11 +32,6 @@ def calculate_stoch(timeframe):
     """
     conn.execute(create_table_query)
     df_stoch.to_sql(f"stoch_btc_{timeframe}", conn, if_exists="replace", index=False)
-
-
-    excel_filename = f"stoch_btc_{timeframe}.xlsx"
-    df_stoch.to_excel(excel_filename, index=False)
-
 
     close_connection()
 

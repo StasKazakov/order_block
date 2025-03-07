@@ -50,10 +50,11 @@ def get_actual_status(timeframe):
     order_bear = round(((tm_MAX_bear - tm_MIN_bear) / tm_MIN_bear) * 100, 2)
 
     tm_distance = round(((tm_MIN_bear - tm_MAX_bull) / tm_MIN_bear) * 100, 2)
-    print(f"{tm_MIN_bear} минус {tm_MAX_bull} делим на {tm_MIN_bear}")
 
     df_filtered_signals = df_signals[df_signals['dataframe'] == timeframe]
 
+    actual_status = 0
+    
     for _, row in df_filtered_signals.iterrows():
         if row['signals'] != 0:
             actual_status = row['signals']
@@ -78,7 +79,7 @@ def get_actual_status(timeframe):
     
     df_actual_status = pd.DataFrame(data)
 
-    # Записываем DataFrame в базу данных
+    # Writing data to database.
     df_actual_status.to_sql(table_name, conn, if_exists='replace', index=False)
     
     conn.commit()

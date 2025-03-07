@@ -13,7 +13,7 @@ def get_btc_futures_db():
 
     # Iterate over each timeframe
     for timeframe, table_name in table_names.items():
-        print(f"Fetching data for {timeframe}...")
+        print(f"⏱️  Fetching data for {timeframe}...")
 
         # Create table if it doesn't exist
         cursor.execute(f"""
@@ -30,7 +30,7 @@ def get_btc_futures_db():
         try:
             ohlcv = []
             limit_per_request = 500  # Binance API max candles per request
-            since = int((datetime.utcnow() - timedelta(days=120)).timestamp() * 1000)  # Timestamp for 2 months ago
+            since = int((datetime.utcnow() - timedelta(days=150)).timestamp() * 1000)  # Timestamp for 2 months ago
 
             while True:
                 batch = binance.fetch_ohlcv(currency_pair, timeframe, since=since, limit=limit_per_request)
@@ -51,10 +51,10 @@ def get_btc_futures_db():
                 df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms").astype(str)
                 df.to_sql(table_name, conn, if_exists="replace", index=False)
 
-                print(f"Saved {len(df)} rows to table '{table_name}'.")
+                print(f"✅ Saved {len(df)} rows to table '{table_name}'.")
 
         except Exception as e:
-            print(f"Error fetching data for {timeframe}: {e}")
+            print(f"⛔ Error fetching data for {timeframe}: {e}")
 
 
     close_connection()

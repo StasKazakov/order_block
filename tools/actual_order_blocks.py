@@ -43,8 +43,6 @@ def actual_order_blocks(timeframe):
     
     all_data.to_sql('orderblocks_all', conn, if_exists='append', index=False)
 
-    excel_filename = "orderblocks_all.xlsx"
-    all_data.to_excel(excel_filename, index=False)
 
     conn.commit()
     close_connection()
