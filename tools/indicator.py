@@ -34,7 +34,7 @@ def create_indicator(timeframe):
 
     if (df_actual_status['actual_status'].iloc[0] == -1 
         and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bear'].iloc[0] / 3
-        and df_actual_status['stoch']):
+        and df_actual_status['stoch'].iloc[0]):
         trade_ststus = -1
     elif (df_actual_status['actual_status'].iloc[0] == 1 
         and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bull'].iloc[0] / 3

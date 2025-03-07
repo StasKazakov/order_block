@@ -5,6 +5,7 @@ from core.db import get_cursor, close_connection
 from core.setings import timeframes, currency_pair, table_names, db_filename
 from core.functions import refresh_order_block_after_new_candle
 
+
 def append_new_candle():
     exchange = ccxt.binance({
         "options": {"defaultType": "future"}
@@ -66,8 +67,6 @@ def append_new_candle():
                 save_candle_to_db(tf, df_candle)
                 # We need refresh orderblocks after getting new candle.
                 refresh_order_block_after_new_candle(tf)
-
-                print(f"{tf}:\n{df_candle}\n")
 
             except Exception as e:
                 print(f"Ошибка при получении данных для {tf}: {e}")

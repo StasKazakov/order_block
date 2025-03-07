@@ -12,6 +12,7 @@ from tools.actual_status import get_actual_status
 from tools.indicator import create_indicator
 from tools.append_new_candales_btc import append_new_candle
 
+
 def engine():
     # Get 500 candles from Binance and write in the database.
     get_btc_futures_db()
@@ -66,7 +67,9 @@ def engine():
     print(f"📈 Calculated indicator successfull!")
 
     # Fetching new candles
-    append_new_candle()
+    candle_thread = threading.Thread(target=append_new_candle, daemon=True)
+    candle_thread.start()
+
     print("♻️  Fetching new candles...")
 
 
