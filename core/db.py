@@ -2,6 +2,7 @@ import sqlite3
 import threading
 from core.setings import db_filename
 
+
 _thread_local = threading.local()
 
 def log_sql(query):

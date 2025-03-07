@@ -1,5 +1,4 @@
 import ccxt
-import sqlite3
 from core.setings import db_filename, timeframes
 import pandas as pd
 from tools.calculate_order_blocks import calculate_order_blocks
@@ -21,7 +20,7 @@ def get_current_price():
     return current_price, timestamp
 
 def delete_broken_order_block(signal): 
-    conn = sqlite3.connect(db_filename)
+    conn, cursor = get_cursor(db_filename)
     print(signal)
     
     # Load the closest_orderblocks table into a DataFrame
@@ -43,16 +42,16 @@ def delete_broken_order_block(signal):
         conn.execute(delete_query, (signal["dataframe"].iloc[0], signal["type"].iloc[0]))
         conn.commit()
     
-    conn.close()
+    close_connection()
     
     return df_broken_order_block
 
 
 def get_new_order_block_after_broken(df_broken_order_block):
-    conn = sqlite3.connect(db_filename)
+    conn, cursor = get_cursor(db_filename)
     
     # Load all order blocks
-    query = "SELECT * FROM all_orderblocks"
+    query = "SELECT * FROM orderblocks_all"
     df_all_orderblocks = pd.read_sql(query, conn)
     
     for _, broken_block in df_broken_order_block.iterrows():
@@ -84,7 +83,7 @@ def get_new_order_block_after_broken(df_broken_order_block):
             ))
             conn.commit()
     
-    conn.close()
+    close_connection()
 
 
 def refresh_order_block_after_broken(signal):
@@ -113,7 +112,7 @@ def get_last_stach(timeframe):
 
 
     stoch_latest = df_stoch_latest['signal'].iloc[0] if not df_stoch_latest.empty else None
-
+    close_connection()
     return stoch_latest
 
 if __name__ == "__main__":
