@@ -1,61 +1,63 @@
 import time
 import ccxt
 import pandas as pd
-from core.db import get_cursor, close_connection
 from core.setings import timeframes, currency_pair, table_names, db_filename
 from core.functions import refresh_order_block_after_new_candle
-
+import sqlite3
+from stochastic.stoch import calculate_stoch
 
 def append_new_candle():
-    exchange = ccxt.binance({
-        "options": {"defaultType": "future"}
-    })
 
-    # Function for saving new candles
-    def save_candle_to_db(tf, df_candle):
+    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
+        cursor = conn.cursor()
+        exchange = ccxt.binance({
+            "options": {"defaultType": "future"}
+        })
 
-        table_name = table_names.get(tf)
-        if not table_name:
-            print(f"Ошибка: таблица для {tf} не найдена.")
-            return
+        # Function for saving new candles
+        def save_candle_to_db(tf, df_candle):
 
-        conn, cursor = get_cursor(db_filename)
+            table_name = table_names.get(tf)
+            if not table_name:
+                print(f"Ошибка: таблица для {tf} не найдена.")
+                return
 
-        # Create table if non exist.
-        cursor.execute(f"""
-            CREATE TABLE IF NOT EXISTS {table_name} (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT UNIQUE,
-                open REAL,
-                high REAL,
-                low REAL,
-                close REAL,
-                volume REAL
-            );
-        """)
 
-        conn.commit()
-
-        # Get last candle
-        cursor.execute(f"SELECT timestamp FROM {table_name} ORDER BY timestamp DESC LIMIT 1")
-        last_row = cursor.fetchone()
-        last_timestamp = last_row[0] if last_row else None
-
-        # Check candle
-        new_timestamp = df_candle.iloc[0]["timestamp"].strftime("%Y-%m-%d %H:%M:%S")
-
-        if new_timestamp != last_timestamp:
+            # Create table if non exist.
             cursor.execute(f"""
-                INSERT INTO {table_name} (timestamp, open, high, low, close, volume)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (new_timestamp, df_candle.iloc[0]["open"], df_candle.iloc[0]["high"], 
-                df_candle.iloc[0]["low"], df_candle.iloc[0]["close"], df_candle.iloc[0]["volume"]))
+                CREATE TABLE IF NOT EXISTS {table_name} (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp TEXT UNIQUE,
+                    open REAL,
+                    high REAL,
+                    low REAL,
+                    close REAL,
+                    volume REAL
+                );
+            """)
 
             conn.commit()
-        
 
-        close_connection()
+            # Get last candle
+            cursor.execute(f"SELECT timestamp FROM {table_name} ORDER BY timestamp DESC LIMIT 1")
+            last_row = cursor.fetchone()
+            last_timestamp = last_row[0] if last_row else None
 
+            # Check candle
+            new_timestamp = df_candle.iloc[0]["timestamp"].strftime("%Y-%m-%d %H:%M:%S")
+
+            if new_timestamp != last_timestamp:
+                cursor.execute(f"""
+                    INSERT INTO {table_name} (timestamp, open, high, low, close, volume)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (new_timestamp, df_candle.iloc[0]["open"], df_candle.iloc[0]["high"], 
+                    df_candle.iloc[0]["low"], df_candle.iloc[0]["close"], df_candle.iloc[0]["volume"]))
+
+                calculate_stoch(tf)
+            
 
     while True:
         for tf in timeframes:
@@ -71,7 +73,7 @@ def append_new_candle():
             except Exception as e:
                 print(f"Ошибка при получении данных для {tf}: {e}")
         
-        time.sleep(5)
+        time.sleep(15)
 
 if __name__ == "__main__":
     append_new_candle() 

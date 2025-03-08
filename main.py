@@ -11,9 +11,16 @@ from stochastic.stoch import calculate_stoch
 from tools.actual_status import get_actual_status
 from tools.indicator import create_indicator
 from tools.append_new_candales_btc import append_new_candle
+from tools.create_tables import create_tables
 
 
 def engine():
+
+    # Create mein tables
+    create_tables()
+
+    print(f"✅ All tables created")
+
     # Get 500 candles from Binance and write in the database.
     get_btc_futures_db()
 

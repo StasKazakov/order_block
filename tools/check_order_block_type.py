@@ -3,104 +3,106 @@
 import pandas as pd
 from core.models import OrderCandle, Candle, OrderBlock
 from core.setings import timeframes, db_filename
-from core.db import get_cursor, close_connection
+import sqlite3
+
   
 # Connecting to the database
 def check_order_block(timeframe):
 
-    conn, cursor = get_cursor(db_filename)
+    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000;")
+        conn.execute("PRAGMA journal_mode = WAL;")
 
-    # Loading data from two tables into a DataFrame
-    query_order_blocks = f"""SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"""
-    query_candles = f"""SELECT timestamp, open, high, low, close, volume FROM btc_usdt_{timeframe}"""
+        # Loading data from two tables into a DataFrame
+        query_order_blocks = f"""SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"""
+        query_candles = f"""SELECT timestamp, open, high, low, close, volume FROM btc_usdt_{timeframe}"""
 
-    df_order_blocks = pd.read_sql(query_order_blocks, conn)
-    df_candles = pd.read_sql(query_candles, conn)
+        df_order_blocks = pd.read_sql(query_order_blocks, conn)
+        df_candles = pd.read_sql(query_candles, conn)
 
-    # Creating OrderBlock and Candle objects
-    order_candles = [OrderCandle(row.timestamp, row.open, row.high, row.low, row.close, row.volume) for _, row in df_order_blocks.iterrows()]
-    candles = [Candle(row.timestamp, row.open, row.high, row.low, row.close, row.volume) for _, row in df_candles.iterrows()]
+        # Creating OrderBlock and Candle objects
+        order_candles = [OrderCandle(row.timestamp, row.open, row.high, row.low, row.close, row.volume) for _, row in df_order_blocks.iterrows()]
+        candles = [Candle(row.timestamp, row.open, row.high, row.low, row.close, row.volume) for _, row in df_candles.iterrows()]
 
-    order_blocks = []  
+        order_blocks = []  
 
-    for order_candle in order_candles:
-        next_candles = [c for c in candles if c.timestamp > order_candle.timestamp][:5]
+        for order_candle in order_candles:
+            next_candles = [c for c in candles if c.timestamp > order_candle.timestamp][:5]
 
-        if len(next_candles) < 5:
-            order_type = "Neutral"  
-        else:
-            
-            next_highs = [c.high for c in next_candles]
-            next_lows = [c.low for c in next_candles]
-
-            # Logic for determining Buy/Sell
-            if order_candle.low < min(next_lows):
-                order_type = "buy"
-            elif order_candle.high > max(next_highs):
-                order_type = "sell"
+            if len(next_candles) < 5:
+                order_type = "Neutral"  
             else:
-                order_type = "Neutral"
+                
+                next_highs = [c.high for c in next_candles]
+                next_lows = [c.low for c in next_candles]
 
-        order_blocks.append((order_candle.timestamp, order_type))
+                # Logic for determining Buy/Sell
+                if order_candle.low < min(next_lows):
+                    order_type = "buy"
+                elif order_candle.high > max(next_highs):
+                    order_type = "sell"
+                else:
+                    order_type = "Neutral"
+
+            order_blocks.append((order_candle.timestamp, order_type))
 
 
-    # Assigning a type to each OrderCandle
-    for oc in order_candles:
+        # Assigning a type to each OrderCandle
+        for oc in order_candles:
+            for ob in order_blocks:
+                if oc.timestamp == ob[0]:  
+                    oc.type = ob[1]  
+                    break
+
+        # Creating OrderBlock only for Buy/Sell
+        order_blocks = []
+        for oc in order_candles:
+            if oc.type == "buy":
+                high = (oc.high + oc.low) / 2
+                low = oc.low
+            elif oc.type == "sell":
+                high = oc.high
+                low = (oc.high + oc.low) / 2
+            else:
+                continue  
+
+            order_blocks.append(OrderBlock(oc.timestamp, high, low, oc.type))
+
+
+        # Checking for order block breakouts
+        order_blocks_to_remove = []
+
         for ob in order_blocks:
-            if oc.timestamp == ob[0]:  
-                oc.type = ob[1]  
-                break
+            if ob.type == "buy":
+                
+                if any(candle.low < ob.low for candle in candles if candle.timestamp > ob.timestamp):
+                    order_blocks_to_remove.append(ob)
+                
+            elif ob.type == "sell":
+                
+                if any(candle.high > ob.high for candle in candles if candle.timestamp > ob.timestamp):
+                    order_blocks_to_remove.append(ob)
 
-    # Creating OrderBlock only for Buy/Sell
-    order_blocks = []
-    for oc in order_candles:
-        if oc.type == "buy":
-            high = (oc.high + oc.low) / 2
-            low = oc.low
-        elif oc.type == "sell":
-            high = oc.high
-            low = (oc.high + oc.low) / 2
-        else:
-            continue  
+        order_blocks = [ob for ob in order_blocks if ob not in order_blocks_to_remove]
+        buy_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "buy"]
+        sell_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "sell"]
 
-        order_blocks.append(OrderBlock(oc.timestamp, high, low, oc.type))
+        buy_order_blocks = buy_order_blocks[-5:]
+        sell_order_blocks = sell_order_blocks[-5:]
 
+        order_blocks = buy_order_blocks + sell_order_blocks
 
-    # Checking for order block breakouts
-    order_blocks_to_remove = []
+        order_blocks = order_blocks[-10:]
 
-    for ob in order_blocks:
-        if ob.type == "buy":
-            
-            if any(candle.low < ob.low for candle in candles if candle.timestamp > ob.timestamp):
-                order_blocks_to_remove.append(ob)
-            
-        elif ob.type == "sell":
-            
-            if any(candle.high > ob.high for candle in candles if candle.timestamp > ob.timestamp):
-                order_blocks_to_remove.append(ob)
+        # Creating a DataFrame from a list of order blocks
+        order_blocks_df = pd.DataFrame.from_records(
+            [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks],
+            columns=['timestamp', 'high', 'low', 'type']
+        )
 
-    order_blocks = [ob for ob in order_blocks if ob not in order_blocks_to_remove]
-    buy_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "buy"]
-    sell_order_blocks = [ob for ob in order_blocks if ob.type.lower() == "sell"]
-
-    buy_order_blocks = buy_order_blocks[-5:]
-    sell_order_blocks = sell_order_blocks[-5:]
-
-    order_blocks = buy_order_blocks + sell_order_blocks
-
-    order_blocks = order_blocks[-10:]
-
-    # Creating a DataFrame from a list of order blocks
-    order_blocks_df = pd.DataFrame.from_records(
-        [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks],
-        columns=['timestamp', 'high', 'low', 'type']
-    )
-
-    # Writing order_blocks in database.
-    order_blocks_df.to_sql(f'check_order_blocks_{timeframe}', conn, if_exists='replace', index=False)
-
-    close_connection()
+        # Writing order_blocks in database.
+        order_blocks_df.to_sql(f'check_order_blocks_{timeframe}', conn, if_exists='replace', index=False)
 
 
 if __name__ == "__main__":
