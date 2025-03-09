@@ -2,24 +2,41 @@
 
 import pandas as pd
 from core.models import OrderCandle, Candle, OrderBlock
-from core.setings import timeframes, db_filename
-import sqlite3
+from core.setings import timeframes
+import asyncio
+from core.db import get_connection, close_connection
 
-  
+
 # Connecting to the database
-def check_order_block(timeframe):
+async def check_order_block(timeframe):
 
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
+    conn = await get_connection()
 
+    try:
+        await conn.execute(f"""
+        CREATE TABLE IF NOT EXISTS check_order_blocks_{timeframe} (
+            timestamp TIMESTAMP PRIMARY KEY,
+            high REAL,
+            low REAL,
+            type TEXT
+        )
+        """)
+        
         # Loading data from two tables into a DataFrame
-        query_order_blocks = f"""SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"""
-        query_candles = f"""SELECT timestamp, open, high, low, close, volume FROM btc_usdt_{timeframe}"""
+        query_order_blocks = f"SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"
+        query_candles = f"SELECT timestamp, open, high, low, close, volume FROM btc_usdt_{timeframe}"
 
-        df_order_blocks = pd.read_sql(query_order_blocks, conn)
-        df_candles = pd.read_sql(query_candles, conn)
+        # Выполняем асинхронный запрос
+        rows_order_blocks = await conn.fetch(query_order_blocks)
+        rows_candles = await conn.fetch(query_candles)
+
+        # Преобразуем результат в DataFrame
+        df_order_blocks = pd.DataFrame(rows_order_blocks, columns=["timestamp", "open", "high", "low", "close", "volume"])
+        df_candles = pd.DataFrame(rows_candles, columns=["timestamp", "open", "high", "low", "close", "volume"])
+
+        # Преобразуем timestamp в pandas datetime
+        df_order_blocks["timestamp"] = pd.to_datetime(df_order_blocks["timestamp"])
+        df_candles["timestamp"] = pd.to_datetime(df_candles["timestamp"])
 
         # Creating OrderBlock and Candle objects
         order_candles = [OrderCandle(row.timestamp, row.open, row.high, row.low, row.close, row.volume) for _, row in df_order_blocks.iterrows()]
@@ -102,10 +119,20 @@ def check_order_block(timeframe):
         )
 
         # Writing order_blocks in database.
-        order_blocks_df.to_sql(f'check_order_blocks_{timeframe}', conn, if_exists='replace', index=False)
+        records = [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks]
 
+        await conn.executemany(f"""
+            INSERT INTO check_order_blocks_{timeframe} (timestamp, high, low, type)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (timestamp) DO NOTHING
+        """, records)
+
+    except Exception as e:
+            print(f"⛔ Error fetching data for {timeframe}: {e}")
+
+    await close_connection(conn)
 
 if __name__ == "__main__":
     for timeframe in timeframes:
-        check_order_block(timeframe)
+        asyncio.run(check_order_block(timeframe))
     

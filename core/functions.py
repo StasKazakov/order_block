@@ -1,36 +1,38 @@
 import ccxt
-from core.setings import db_filename, timeframes
+from core.setings import timeframes
 import pandas as pd
 from tools.calculate_order_blocks import calculate_order_blocks
 from tools.check_order_block_type import check_order_block
 from tools.actual_order_blocks import actual_order_blocks
 from tools.closest_order_blocks import get_closest_orderblocks
-import sqlite3
+import ccxt.async_support as ccxt_async 
+import asyncio
+from core.db import get_connection, close_connection
 
 
 # Function to get the current BTC price and timestamp at the futures market
-def get_current_price():
-    exchange = ccxt.binance({
-        "options": {"defaultType": "future"} 
-    })
-
-    ticker = exchange.fetch_ticker("BTC/USDT")
-    current_price = ticker["last"]
-    timestamp = ticker["timestamp"]
-
-    return current_price, timestamp
-
-def delete_broken_order_block(signal): 
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        cursor = conn.cursor()
-        print(signal)
+async def get_current_price():
     
+    exchange = ccxt_async.binance({"options": {"defaultType": "future"}})  
+    try:
+        ticker = await exchange.fetch_ticker("BTC/USDT")  
+        return ticker["last"], ticker["timestamp"]
+    except Exception as e:
+        print(f"⚠️  Error fetching price: {e}")
+        return None, None
+    finally:
+        await exchange.close()
+    
+
+
+async def delete_broken_order_block(signal): 
+    conn = await get_connection()
+    try:
         # Load the closest_orderblocks table into a DataFrame
         query = "SELECT * FROM closest_orderblocks"
-        df_closest_orderblocks = pd.read_sql(query, conn)
+        rows = await conn.fetch(query)  
+        
+        df_closest_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
         
         # Find matching rows where both 'dataframe' and 'type' match
         df_broken_order_block = df_closest_orderblocks[
@@ -42,25 +44,26 @@ def delete_broken_order_block(signal):
             # Delete matching rows from the database
             delete_query = """
             DELETE FROM closest_orderblocks 
-            WHERE dataframe = ? AND type = ?
+            WHERE dataframe = $1 AND type = $2
             """
-            conn.execute(delete_query, (signal["dataframe"].iloc[0], signal["type"].iloc[0]))
-            conn.commit()
-        
-        
+            await conn.execute(delete_query, signal["dataframe"].iloc[0], signal["type"].iloc[0])
+            
         return df_broken_order_block
-
-
-def get_new_order_block_after_broken(df_broken_order_block):
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        
     
+    except Exception as e:
+            print(f"⛔ Error in delite broken orderblock: {e}")
+
+    await close_connection(conn)
+
+
+async def get_new_order_block_after_broken(df_broken_order_block):
+    conn = await get_connection()
+        
+    try:
         # Load all order blocks
         query = "SELECT * FROM orderblocks_all"
-        df_all_orderblocks = pd.read_sql(query, conn)
+        rows = await conn.fetch(query)  
+        df_all_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
         
         for _, broken_block in df_broken_order_block.iterrows():
             orderblock_type = broken_block["type"]
@@ -83,34 +86,38 @@ def get_new_order_block_after_broken(df_broken_order_block):
                 # Insert the new closest order block into the table
                 insert_query = """
                 INSERT INTO closest_orderblocks (timestamp, high, low, type, dataframe, currency) 
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 """
-                conn.execute(insert_query, (
+                await conn.execute(insert_query, 
                     new_order_block["timestamp"], new_order_block["high"], new_order_block["low"], 
                     new_order_block["type"], new_order_block["dataframe"], new_order_block["currency"]
-                ))
-                conn.commit()
+                )
+                
+    except Exception as e:
+            print(f"⛔ Error in get new orderblock after broken: {e}")
+
+    await close_connection(conn)
         
 
-def refresh_order_block_after_broken(signal):
-    df_broken_order_block = delete_broken_order_block(signal)
+async def refresh_order_block_after_broken(signal):
+    df_broken_order_block = await delete_broken_order_block(signal)
     
     if not df_broken_order_block.empty:
-        get_new_order_block_after_broken(df_broken_order_block)
+        await get_new_order_block_after_broken(df_broken_order_block)
 
 
-def refresh_order_block_after_new_candle(tf):
-    calculate_order_blocks(tf)
-    check_order_block(tf)
-    actual_order_blocks(tf)
-    get_closest_orderblocks()
+async def refresh_order_block_after_new_candle(timeframe):
+    try:
+        await calculate_order_blocks(timeframe)
+        await check_order_block(timeframe)
+        await actual_order_blocks(timeframe)
+        await get_closest_orderblocks()
+    except Exception as e:
+            print(f"⛔ Error in refresh order block after new candle: {e}")
 
-def get_last_stach(timeframe):
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        
+async def get_last_stach(timeframe):
+    conn = await get_connection()
+    try:
         timeframe_table = f"stoch_btc_{timeframe}"
         query = f"""
         SELECT timestamp, currency, timeframe, slowk, signal
@@ -118,15 +125,22 @@ def get_last_stach(timeframe):
         ORDER BY timestamp DESC
         LIMIT 1
     """
-        df_stoch_latest = pd.read_sql(query, conn)
+        row = await conn.fetchrow(query)
 
-        stoch_latest = df_stoch_latest['signal'].iloc[0] if not df_stoch_latest.empty else None
-        
+        stoch_latest = row["signal"] if row else None
+
         return stoch_latest
+    
+    except Exception as e:
+            print(f"⛔ Error in get last stoch: {e}")
+    
+    finally:
+        await close_connection(conn)
+
 
 if __name__ == "__main__":
     for timeframe in timeframes:
-        get_last_stach(timeframe)
+        asyncio.run(get_last_stach(timeframe))
 
 
 

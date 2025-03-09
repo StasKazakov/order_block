@@ -1,22 +1,20 @@
 import pandas as pd
-from core.setings import db_filename, timeframes, currency_pair
+from core.setings import timeframes, currency_pair
 from datetime import datetime
-import sqlite3
+from core.db import get_connection, close_connection
+import asyncio
 
+async def create_indicator(timeframe):
 
-def create_indicator(timeframe):
+    conn = await get_connection()
+    try:
 
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        cursor = conn.cursor()
         table_name = f'indicator_btc_{timeframe}'
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-        cursor.execute(f"""
+        await conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {table_name} (
-                "{timestamp}" TEXT PRIMARY KEY,
+                timestamp TIMESTAMP PRIMARY KEY,
                 currency TEXT,
                 timeframe TEXT,
                 trade_status REAL,
@@ -25,10 +23,21 @@ def create_indicator(timeframe):
             )
         """)
 
+        
 
         timeframe_table = f'actual_status_btc_{timeframe}'
         query = f"SELECT * FROM {timeframe_table}"
-        df_actual_status= pd.read_sql(query, conn)
+
+        rows = await conn.fetch(query)
+        df_actual_status = pd.DataFrame(rows, columns=[
+            "timeframe", "tm_MAX_bull", "tm_MIN_bull", "tm_MAX_bear", "tm_MIN_bear", 
+            "order_bull", "order_bear", "tm_distance", "actual_status", "stoch"
+        ])
+
+        if df_actual_status.empty:
+            print(f"⚠️ No data found for {timeframe}")
+            return
+        
         df_indicator = pd.DataFrame({
             'timestamp': [timestamp], 
             'currency': [currency_pair],
@@ -40,11 +49,12 @@ def create_indicator(timeframe):
         if (df_actual_status['actual_status'].iloc[0] == -1 
             and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bear'].iloc[0] / 3
             and df_actual_status['stoch'].iloc[0]):
-            trade_ststus = -1
+            trade_status = -1
+
         elif (df_actual_status['actual_status'].iloc[0] == 1 
             and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bull'].iloc[0] / 3
             and df_actual_status['stoch']):
-            trade_ststus = 1
+            trade_status = 1
 
         df_indicator['trade_status'] = [trade_status]
 
@@ -68,10 +78,19 @@ def create_indicator(timeframe):
         df_indicator['take_profit'] = [take_profit]
 
         if trade_status != 0:
-            df_indicator.to_sql(table_name, conn, if_exists='append', index=False)
-        
+            records = df_indicator.to_dict(orient="records")
+            query_insert = f"""
+                INSERT INTO {table_name} (timestamp, currency, timeframe, trade_status, stop_loss, take_profit)
+                VALUES ($1, $2, $3, $4, $5, $6)
+            """
+            await conn.executemany(query_insert, [tuple(d.values()) for d in records])
+    
+    except Exception as e:
+            print(f"⛔ Error in indicator {timeframe}: {e}")
 
+    await close_connection(conn)
+        
 
 if __name__ == '__main__':
     for timeframe in timeframes:
-        create_indicator(timeframe)
+        asyncio.run(create_indicator(timeframe))

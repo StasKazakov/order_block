@@ -1,17 +1,15 @@
-import sqlite3
-from core.setings import db_filename
+import asyncio
+from core.db import get_connection, close_connection
+from asyncpg.exceptions import PostgresError
 
-def create_tables():
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        cursor = conn.cursor()
+async def create_tables():
+    conn = await get_connection()
 
+    try:
         # Create table closest_orderblocks
-        conn.execute("""
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS closest_orderblocks (
-                timestamp INTEGER,
+                timestamp TIMESTAMP,
                 high REAL,
                 low REAL,
                 type TEXT,
@@ -22,9 +20,9 @@ def create_tables():
         """)
 
         # Create table orderblocks_all
-        conn.execute("""
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS orderblocks_all (
-                timestamp INTEGER,
+                timestamp TIMESTAMP,
                 high REAL,
                 low REAL,
                 type TEXT,
@@ -34,10 +32,10 @@ def create_tables():
             )
         """)
 
-        # Create a table signals if it doesn't exist.
-        cursor.execute("""
+        # Create table signals
+        await conn.execute("""
             CREATE TABLE IF NOT EXISTS signals (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 type TEXT,
                 time_price TEXT,
                 dataframe TEXT,
@@ -47,3 +45,15 @@ def create_tables():
                 signals INTEGER
             );
         """)
+
+
+    except PostgresError as e:
+        print(f"Error connecting to the database: {e}")
+        raise
+
+    finally:
+        await close_connection(conn)
+
+
+if __name__ == "__main__":
+    asyncio.run(create_tables())

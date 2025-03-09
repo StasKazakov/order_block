@@ -1,22 +1,19 @@
 import pandas as pd
-from core.setings import db_filename, timeframes
+from core.setings import timeframes
 from core.functions import get_last_stach
-import sqlite3
+from core.db import get_connection, close_connection
+import asyncio
 
-def get_actual_status(timeframe):
+async def get_actual_status(timeframe):
     
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        cursor = conn.cursor()
-
+    conn = await get_connection()
+    try:
         table_name = f'actual_status_btc_{timeframe}'
 
         # Create table if it doesn't exist
-        cursor.execute(f"""
+        await conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {table_name} (
-                "{timeframe}" TEXT PRIMARY KEY,
+                "timeframe" TEXT PRIMARY KEY,
                 tm_MAX_bull REAL,
                 tm_MIN_bull REAL,
                 tm_MAX_bear REAL,
@@ -36,8 +33,25 @@ def get_actual_status(timeframe):
 
         query = "SELECT * FROM closest_orderblocks"
         query_signals = "SELECT * FROM signals"
-        df_closest_order_blocks = pd.read_sql(query, conn)
-        df_signals = pd.read_sql(query_signals, conn)
+
+        rows_closest_orderblocks = await conn.fetch(query)
+        rows_signals = await conn.fetch(query_signals)
+
+        column_names_closest_orderblocks = ["timestamp", "high", "low", "type", "dataframe", "currency", "size"]
+        df_closest_order_blocks = pd.DataFrame(rows_closest_orderblocks, columns=column_names_closest_orderblocks)
+        
+        column_names_signals = ["id", "type", "time_price", "dataframe", "high", "low", "current_price", "signals"]
+        df_signals = pd.DataFrame(rows_signals, columns=column_names_signals)
+
+
+        if df_closest_order_blocks.empty:
+            print(f"⚠️ No closest_orderblocks data for {timeframe}")
+            return
+
+        if df_signals.empty:
+            print(f"⚠️ No signals data for {timeframe}")
+            return
+        
         df_filtered = df_closest_order_blocks[df_closest_order_blocks['dataframe'] == timeframe]
         df_buy = df_filtered[df_filtered['type'] == 'buy']
         df_sell = df_filtered[df_filtered['type'] == 'sell']
@@ -67,7 +81,7 @@ def get_actual_status(timeframe):
             else:
                 actual_status = 0
 
-        stoch = get_last_stach(timeframe)
+        stoch = await get_last_stach(timeframe)
 
 
         data.append({
@@ -85,12 +99,33 @@ def get_actual_status(timeframe):
         
         df_actual_status = pd.DataFrame(data)
 
+
         # Writing data to database.
-        df_actual_status.to_sql(table_name, conn, if_exists='replace', index=False)
+        await conn.execute(f"""
+            INSERT INTO {table_name} 
+            (timeframe, tm_MAX_bull, tm_MIN_bull, tm_MAX_bear, tm_MIN_bear, 
+            order_bull, order_bear, tm_distance, actual_status, stoch) 
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            ON CONFLICT (timeframe) DO UPDATE SET 
+                tm_MAX_bull = EXCLUDED.tm_MAX_bull,
+                tm_MIN_bull = EXCLUDED.tm_MIN_bull,
+                tm_MAX_bear = EXCLUDED.tm_MAX_bear,
+                tm_MIN_bear = EXCLUDED.tm_MIN_bear,
+                order_bull = EXCLUDED.order_bull,
+                order_bear = EXCLUDED.order_bear,
+                tm_distance = EXCLUDED.tm_distance,
+                actual_status = EXCLUDED.actual_status,
+                stoch = EXCLUDED.stoch
+        """, timeframe, tm_MAX_bull, tm_MIN_bull, tm_MAX_bear, tm_MIN_bear,
+           order_bull, order_bear, tm_distance, actual_status, stoch)
         
-        conn.commit()
+    except Exception as e:
+            print(f"⛔ Error fetching data for {timeframe}: {e}")
+
+    finally:
+        await close_connection(conn)
         
 
 if __name__ == "__main__":
     for timeframe in timeframes:
-        get_actual_status(timeframe)
+        asyncio.run(get_actual_status(timeframe))

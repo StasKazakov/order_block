@@ -2,19 +2,21 @@
 
 import pandas as pd
 from core.setings import timeframes
-from core.setings import db_filename
-import sqlite3
+import asyncio
+from core.db import get_connection, close_connection
+from asyncpg.exceptions import PostgresError
+
 
 # Get data from database.
-def calculate_order_blocks(timeframe):
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        
+async def calculate_order_blocks(timeframe):
+
+    conn = await get_connection()
+    try: 
         timeframe_table = f"btc_usdt_{timeframe}" 
         query = f"SELECT timestamp, open, high, low, close, volume FROM {timeframe_table}"
-        df = pd.read_sql(query, conn)
+        rows = await conn.fetch(query)
+
+        df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
 
         df.insert(0, 'number', range(1, len(df) + 1))
 
@@ -55,7 +57,7 @@ def calculate_order_blocks(timeframe):
         # Connect to the database
         create_table_query = f"""
         CREATE TABLE IF NOT EXISTS order_block_btc_{timeframe} (
-            timestamp INTEGER PRIMARY KEY,
+            timestamp TIMESTAMP PRIMARY KEY,
             open REAL,
             high REAL,
             low REAL,
@@ -63,10 +65,26 @@ def calculate_order_blocks(timeframe):
             volume REAL
         )
         """
-        conn.execute(create_table_query)
-        order_block.to_sql(f"order_block_btc_{timeframe}", conn, if_exists="replace", index=False)
+        await conn.execute(create_table_query)
+        # Prepare records to insert
+        order_block["timestamp"] = pd.to_datetime(order_block["timestamp"], unit="ms")
+        records = order_block[["timestamp", "open", "high", "low", "close", "volume"]].values.tolist()
 
+        # Insert data into the table
+        await conn.executemany(f"""
+            INSERT INTO order_block_btc_{timeframe} (timestamp, open, high, low, close, volume)
+            VALUES($1, $2, $3, $4, $5, $6)
+            ON CONFLICT (timestamp) DO NOTHING
+        """, records)
+
+    except Exception as e:
+            print(f"⛔ Error fetching data for {timeframe}: {e}")
+
+    await close_connection(conn)
+
+async def main():
+    tasks = [calculate_order_blocks(timeframe) for timeframe in timeframes]
+    await asyncio.gather(*tasks)
 
 if __name__ == "__main__":
-    for timeframe in timeframes:
-        calculate_order_blocks(timeframe)
+    asyncio.run(main())

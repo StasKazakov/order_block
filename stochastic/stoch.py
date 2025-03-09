@@ -1,21 +1,22 @@
-import talib
 import pandas as pd
-from core.setings import db_filename
+import asyncio
 from core.setings import timeframes, currency_pair
 from talib import abstract
-import sqlite3
+from core.db import get_connection, close_connection
 
 
-def calculate_stoch(timeframe):
+async def calculate_stoch(timeframe):
     # Get data from candles and create dataframe
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-        
+    conn = await get_connection()
+    try:
         timeframe_table = f"btc_usdt_{timeframe}" 
         query = f"SELECT timestamp, open, high, low, close, volume FROM {timeframe_table}"
-        df_candles = pd.read_sql(query, conn)
+        rows = await conn.fetch(query)
+        df_candles = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close", "volume"])
+
+        if df_candles.empty:
+            print(f"⚠️ No candles for {timeframe}")
+            return
 
         df_stoch=abstract.STOCH(df_candles)
         df_stoch = pd.concat([df_candles[['timestamp']], df_stoch], axis=1)
@@ -27,19 +28,33 @@ def calculate_stoch(timeframe):
         
         create_table_query = f"""
         CREATE TABLE IF NOT EXISTS stoch_btc_{timeframe} (
-            timestamp INTEGER PRIMARY KEY,
+            timestamp TIMESTAMP PRIMARY KEY,
             currency TEXT,
             timeframe TEXT,
             slowk REAL,
             signal REAL
         )
         """
-        conn.execute(create_table_query)
-        df_stoch.to_sql(f"stoch_btc_{timeframe}", conn, if_exists="replace", index=False)
+        await conn.execute(create_table_query)
+
+        insert_query = f"""
+        INSERT INTO stoch_btc_{timeframe} (timestamp, currency, timeframe, slowk, signal)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (timestamp) DO UPDATE SET 
+            slowk = EXCLUDED.slowk,
+            signal = EXCLUDED.signal
+        """
+        records = df_stoch[['timestamp', 'currency', 'timeframe', 'slowk', 'signal']].values.tolist()
+        await conn.executemany(insert_query, records)
 
         return df_stoch
+    
+    except Exception as e:
+            print(f"⛔ Error fetching data for {timeframe}: {e}")
+    
+    await close_connection(conn)
 
 if __name__ == "__main__":
     for timeframe in timeframes:
-        calculate_stoch(timeframe)
+        asyncio.run(calculate_stoch(timeframe))
         

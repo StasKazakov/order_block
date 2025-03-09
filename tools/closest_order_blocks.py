@@ -1,17 +1,18 @@
+"""This module calculate closest orderblocks. Max count 8, two for each dataframe"""
 import pandas as pd
-from core.setings import db_filename
-import sqlite3
+import asyncio
+from core.db import get_connection, close_connection
+from core.setings import timeframes
 
-def get_closest_orderblocks():
+async def get_closest_orderblocks():
     
-    with sqlite3.connect(db_filename, timeout=10, check_same_thread=False) as conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA busy_timeout = 10000;")
-        conn.execute("PRAGMA journal_mode = WAL;")
-    
+    conn = await get_connection()
+
+    try:
         # Read data from the orderblocks_all table
-        query = f"SELECT timestamp, high, low, type, dataframe, currency FROM {'orderblocks_all'}"
-        df_orderblocks_all = pd.read_sql(query, conn)
+        query = "SELECT timestamp, high, low, type, dataframe, currency, size FROM orderblocks_all"
+        rows = await conn.fetch(query)
+        df_orderblocks_all = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
 
         # Function to find the closest orderblocks based on 'type' and 'dataframe'
         def find_closest_orderblocks(df):
@@ -30,14 +31,31 @@ def get_closest_orderblocks():
         # Find the closest orderblocks
         df_closest_orderblocks = find_closest_orderblocks(df_orderblocks_all)
 
-        # Write the result to the closest_orderblocks table, replacing any existing data
-        df_closest_orderblocks.to_sql("closest_orderblocks", conn, if_exists="replace", index=False)
+        df_closest_orderblocks['dataframe'] = pd.Categorical(df_closest_orderblocks['dataframe'], categories=timeframes, ordered=True)
 
-        # Commit and close the connection
-        conn.commit()
+        df_closest_orderblocks = df_closest_orderblocks.sort_values('dataframe')
+
+        for timeframe in df_closest_orderblocks['dataframe'].unique():
+            # Delete old records for this specific timeframe
+            await conn.execute("DELETE FROM closest_orderblocks WHERE dataframe = $1", timeframe)
+
+        # Write the result to the closest_orderblocks table, replacing any existing data
+        records = [(row['timestamp'], row['high'], row['low'], row['type'], row['dataframe'], row['currency'], row['size']) 
+                   for _, row in df_closest_orderblocks.iterrows()]
+
+        # Insert data in closest_orderblocks
+        await conn.executemany("""
+            INSERT INTO closest_orderblocks (timestamp, high, low, type, dataframe, currency, size)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        """, records)
+
+    except Exception as e:
+            print(f"⛔ Error fetching data for: {e}")
+
+    await close_connection(conn)
 
 
 if __name__ == "__main__":
-    get_closest_orderblocks()
+    asyncio.run(get_closest_orderblocks())
 
 
