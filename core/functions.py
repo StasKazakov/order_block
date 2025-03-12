@@ -51,7 +51,7 @@ async def delete_broken_order_block(signal):
         return df_broken_order_block
     
     except Exception as e:
-            print(f"⛔ Error in delite broken orderblock: {e}")
+            print(f"⚠️ Error in delite broken orderblock: {e}")
 
     await close_connection(conn)
 
@@ -61,7 +61,7 @@ async def get_new_order_block_after_broken(df_broken_order_block):
         
     try:
         # Load all order blocks
-        query = "SELECT * FROM orderblocks_all"
+        query = "SELECT * FROM last_orderblocks"
         rows = await conn.fetch(query)  
         df_all_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
         
@@ -94,7 +94,7 @@ async def get_new_order_block_after_broken(df_broken_order_block):
                 )
                 
     except Exception as e:
-            print(f"⛔ Error in get new orderblock after broken: {e}")
+            print(f"⚠️ Error in get new orderblock after broken: {e}")
 
     await close_connection(conn)
         
@@ -113,7 +113,7 @@ async def refresh_order_block_after_new_candle(timeframe):
         await actual_order_blocks(timeframe)
         await get_closest_orderblocks()
     except Exception as e:
-            print(f"⛔ Error in refresh order block after new candle: {e}")
+            print(f"⚠️ Error in refresh order block after new candle: {e}")
 
 async def get_last_stach(timeframe):
     conn = await get_connection()
@@ -132,7 +132,7 @@ async def get_last_stach(timeframe):
         return stoch_latest
     
     except Exception as e:
-            print(f"⛔ Error in get last stoch: {e}")
+            print(f"⚠️ Error in get last stoch: {e}")
     
     finally:
         await close_connection(conn)

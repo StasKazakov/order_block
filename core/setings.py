@@ -22,4 +22,4 @@ db_filename = "btc_data.db"
 
 binance = ccxt.binance({"options": {"defaultType": "future"}})
 
-DATABASE_URL= "postgresql://postgres:aweZX95XkN@db.xuccaqgktluebtvlmqzs.supabase.co:5432/postgres"
+

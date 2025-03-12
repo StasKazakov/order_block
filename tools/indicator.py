@@ -9,7 +9,7 @@ async def create_indicator(timeframe):
     conn = await get_connection()
     try:
 
-        table_name = f'indicator_btc_{timeframe}'
+        table_name = f'ACTUAL_STATUS_{timeframe}'
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         await conn.execute(f"""
@@ -47,12 +47,12 @@ async def create_indicator(timeframe):
         trade_status = 0
 
         if (df_actual_status['actual_status'].iloc[0] == -1 
-            and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bear'].iloc[0] / 3
+            and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bear'].iloc[0] / 2
             and df_actual_status['stoch'].iloc[0]):
             trade_status = -1
 
         elif (df_actual_status['actual_status'].iloc[0] == 1 
-            and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bull'].iloc[0] / 3
+            and df_actual_status['tm_distance'].iloc[0] > df_actual_status['order_bull'].iloc[0] / 2
             and df_actual_status['stoch']):
             trade_status = 1
 
@@ -86,7 +86,7 @@ async def create_indicator(timeframe):
             await conn.executemany(query_insert, [tuple(d.values()) for d in records])
     
     except Exception as e:
-            print(f"⛔ Error in indicator {timeframe}: {e}")
+            print(f"⚠️ Error in indicator {timeframe}: {e}")
 
     await close_connection(conn)
         

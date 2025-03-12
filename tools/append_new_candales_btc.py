@@ -50,7 +50,7 @@ async def append_new_candle():
                 print(f"🟢 New candle {timeframe} append.")
     
         except Exception as e:
-            print(f"⛔ Error in append new candle: {e}")
+            print(f"⚠️ Error in append new candle: {e}")
         finally:
             await close_connection(conn)
 
@@ -67,7 +67,7 @@ async def append_new_candle():
                 await refresh_order_block_after_new_candle(timeframe)
 
             except Exception as e:
-                print(f"⛔ Error in loop fetching new candle {timeframe}: {e}")
+                print(f"⚠️ Error in loop fetching new candle {timeframe}: {e}")
         
     await asyncio.sleep(10)
     

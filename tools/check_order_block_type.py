@@ -128,7 +128,7 @@ async def check_order_block(timeframe):
         """, records)
 
     except Exception as e:
-            print(f"⛔ Error fetching data for {timeframe}: {e}")
+            print(f"⚠️ Error check_order_block_type {timeframe}: {e}")
 
     await close_connection(conn)
 

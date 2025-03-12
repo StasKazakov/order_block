@@ -39,22 +39,22 @@ async def fetching_signals():
                 )
 
                 df_signals["signals"] = df_signals.apply(
-                    lambda row: 11 if row["type"] == "buy" and btc_current_price < row["low"] else
-                            -11 if row["type"] == "sell" and btc_current_price > row["high"] else
+                    lambda row: -11 if row["type"] == "buy" and btc_current_price < row["low"] else
+                            11 if row["type"] == "sell" and btc_current_price > row["high"] else
                             row["signals"] if "signals" in df_signals.columns else None, 
                     axis=1
                 )
                 
-                broken_order_block_signals = df_signals[df_signals["signals"].isin([11, -11])]
+                broken_order_block_signals = df_signals[df_signals["signals"].isin([-11, 11])]
 
-                # Delete broken order block from closest orderblocks and orderblocks_all, and add new orderblock
-                # from orderblocks_all to closest orderblocks.
+                # Delete broken order block from closest orderblocks and last_orderblocks, and add new orderblock
+                # from last_orderblocks to closest orderblocks.
                 if not broken_order_block_signals.empty:
                     await refresh_order_block_after_broken(broken_order_block_signals)
 
                 for _, row in df_signals.iterrows():
                     await conn.execute("""
-                    INSERT INTO signals (type, time_price, dataframe, high, low, current_price, signals)
+                    INSERT INTO last_signals (type, time_price, dataframe, high, low, current_price, signals)
                     VALUES ($1, $2, $3, $4, $5, $6, $7)
                 """, 
                     row["type"], row["time_price"], row["dataframe"], row["high"], row["low"], row["current_price"], row["signals"])
@@ -62,7 +62,7 @@ async def fetching_signals():
 
                 # Function to delete dubles of a signal
                 await conn.execute("""
-                    DELETE FROM signals
+                    DELETE FROM last_signals
                         WHERE id IN (
                             SELECT id FROM (
                                 SELECT 
@@ -72,7 +72,7 @@ async def fetching_signals():
                                     dataframe,
                                     LAG(signals) OVER (PARTITION BY type, dataframe ORDER BY time_price) as prev_signal,
                                     LAG(dataframe) OVER (PARTITION BY type, dataframe ORDER BY time_price) as prev_dataframe
-                                FROM signals
+                                FROM last_signals
                             ) AS subquery 
                             WHERE 
                                 (signals = 0 AND prev_signal = 0) OR 
@@ -83,7 +83,7 @@ async def fetching_signals():
                 
                 time.sleep(15)
             except Exception as e:
-                print(f"⛔ Error fetching signals: {e}")
+                print(f"⚠️ Error fetching signals: {e}")
             finally:
                 await close_connection(conn)
 

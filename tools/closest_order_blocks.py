@@ -9,10 +9,10 @@ async def get_closest_orderblocks():
     conn = await get_connection()
 
     try:
-        # Read data from the orderblocks_all table
-        query = "SELECT timestamp, high, low, type, dataframe, currency, size FROM orderblocks_all"
+        # Read data from the last_orderblocks table
+        query = "SELECT timestamp, high, low, type, dataframe, currency, size FROM last_orderblocks"
         rows = await conn.fetch(query)
-        df_orderblocks_all = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
+        df_last_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
 
         # Function to find the closest orderblocks based on 'type' and 'dataframe'
         def find_closest_orderblocks(df):
@@ -29,7 +29,7 @@ async def get_closest_orderblocks():
             return pd.DataFrame(closest_blocks)
 
         # Find the closest orderblocks
-        df_closest_orderblocks = find_closest_orderblocks(df_orderblocks_all)
+        df_closest_orderblocks = find_closest_orderblocks(df_last_orderblocks)
 
         df_closest_orderblocks['dataframe'] = pd.Categorical(df_closest_orderblocks['dataframe'], categories=timeframes, ordered=True)
 
@@ -50,7 +50,7 @@ async def get_closest_orderblocks():
         """, records)
 
     except Exception as e:
-            print(f"⛔ Error fetching data for: {e}")
+            print(f"⚠️ Error in closest orderblocks: {e}")
 
     await close_connection(conn)
 

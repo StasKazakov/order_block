@@ -64,7 +64,7 @@ async def get_btc_futures_db():
                 print(f"✅ Saved {len(df)} rows to table '{table_name}'.")
 
         except Exception as e:
-            print(f"⛔ Error fetching data for {timeframe}: {e}")
+            print(f"⚠️ Error fetching data for {timeframe}: {e}")
 
     await close_connection(conn)
 

@@ -19,9 +19,9 @@ async def create_tables():
             )
         """)
 
-        # Create table orderblocks_all
+        # Create table last_orderblocks
         await conn.execute("""
-            CREATE TABLE IF NOT EXISTS orderblocks_all (
+            CREATE TABLE IF NOT EXISTS last_orderblocks (
                 timestamp TIMESTAMP,
                 high REAL,
                 low REAL,
@@ -34,7 +34,7 @@ async def create_tables():
 
         # Create table signals
         await conn.execute("""
-            CREATE TABLE IF NOT EXISTS signals (
+            CREATE TABLE IF NOT EXISTS last_signals (
                 id SERIAL PRIMARY KEY,
                 type TEXT,
                 time_price TEXT,

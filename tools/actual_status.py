@@ -32,7 +32,7 @@ async def get_actual_status(timeframe):
         ])
 
         query = "SELECT * FROM closest_orderblocks"
-        query_signals = "SELECT * FROM signals"
+        query_signals = "SELECT * FROM last_signals"
 
         rows_closest_orderblocks = await conn.fetch(query)
         rows_signals = await conn.fetch(query_signals)
@@ -120,7 +120,7 @@ async def get_actual_status(timeframe):
            order_bull, order_bear, tm_distance, actual_status, stoch)
         
     except Exception as e:
-            print(f"⛔ Error fetching data for {timeframe}: {e}")
+            print(f"⚠️ Error in get actual status {timeframe}: {e}")
 
     finally:
         await close_connection(conn)

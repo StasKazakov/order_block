@@ -10,12 +10,12 @@ async def actual_order_blocks(timeframe):
     conn = await get_connection()
 
     try:
-        query_check = "SELECT COUNT(*) FROM orderblocks_all WHERE dataframe = $1"
+        query_check = "SELECT COUNT(*) FROM last_orderblocks WHERE dataframe = $1"
         count = await conn.fetchval(query_check, timeframe)
         
         # Если записи есть, удаляем их
         if count > 0:
-            await conn.execute("DELETE FROM orderblocks_all WHERE dataframe = $1", timeframe)
+            await conn.execute("DELETE FROM last_orderblocks WHERE dataframe = $1", timeframe)
 
         timeframe_table = f"check_order_blocks_{timeframe}"
         query = f"SELECT timestamp, high, low, type FROM {timeframe_table}"
@@ -45,12 +45,12 @@ async def actual_order_blocks(timeframe):
         records = [(row['timestamp'], row['high'], row['low'], row['type'], row['dataframe'], row['currency'], row['size']) for _, row in df.iterrows()]
         
         await conn.executemany("""
-            INSERT INTO orderblocks_all (timestamp, high, low, type, dataframe, currency, size)
+            INSERT INTO last_orderblocks (timestamp, high, low, type, dataframe, currency, size)
             VALUES ($1, $2, $3, $4, $5, $6, $7)
         """, records)
     
     except Exception as e:
-            print(f"⛔ Error fetching data for {timeframe}: {e}")
+            print(f" Error fetching data for {timeframe}: {e}")
 
     await close_connection(conn)
 
