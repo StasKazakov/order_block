@@ -26,15 +26,15 @@ async def check_order_block(timeframe):
         query_order_blocks = f"SELECT timestamp, open, high, low, close, volume FROM order_block_btc_{timeframe}"
         query_candles = f"SELECT timestamp, open, high, low, close, volume FROM btc_usdt_{timeframe}"
 
-        # Выполняем асинхронный запрос
+        # Saving async request
         rows_order_blocks = await conn.fetch(query_order_blocks)
         rows_candles = await conn.fetch(query_candles)
 
-        # Преобразуем результат в DataFrame
+        # Convert result in DataFrame
         df_order_blocks = pd.DataFrame(rows_order_blocks, columns=["timestamp", "open", "high", "low", "close", "volume"])
         df_candles = pd.DataFrame(rows_candles, columns=["timestamp", "open", "high", "low", "close", "volume"])
 
-        # Преобразуем timestamp в pandas datetime
+        # Convert timestamp in pandas datetime
         df_order_blocks["timestamp"] = pd.to_datetime(df_order_blocks["timestamp"])
         df_candles["timestamp"] = pd.to_datetime(df_candles["timestamp"])
 
@@ -45,27 +45,25 @@ async def check_order_block(timeframe):
         order_blocks = []  
 
         for order_candle in order_candles:
-            prev_candles = [c for c in candles if c.timestamp < order_candle.timestamp][-5:]
             next_candles = [c for c in candles if c.timestamp > order_candle.timestamp][:5]
-            window_candles = prev_candles + next_candles
 
             if len(next_candles) < 5:
                 order_type = "Neutral"  
             else:
                 
-                window_highs = [c.high for c in window_candles]
-                window_lows = [c.low for c in window_candles]
+                next_highs = [c.high for c in next_candles]
+                next_lows = [c.low for c in next_candles]
 
                 # Logic for determining Buy/Sell
-                if order_candle.low < min(window_lows):
-                    order_type = "buy"
-                elif order_candle.high > max(window_highs):
+                if order_candle.high > max(next_highs):
                     order_type = "sell"
+                elif order_candle.low < min(next_lows):
+                    order_type = "buy"
+                
                 else:
                     order_type = "Neutral"
 
             order_blocks.append((order_candle.timestamp, order_type))
-
 
         # Assigning a type to each OrderCandle
         for oc in order_candles:
