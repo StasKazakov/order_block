@@ -2,6 +2,7 @@ import asyncpg
 from dotenv import load_dotenv
 import os
 import asyncio
+import asyncpg
 from config import USER, PASSWORD, HOST, PORT, DATABASE
 
 

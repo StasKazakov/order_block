@@ -45,19 +45,21 @@ async def check_order_block(timeframe):
         order_blocks = []  
 
         for order_candle in order_candles:
+            prev_candles = [c for c in candles if c.timestamp < order_candle.timestamp][-5:]
             next_candles = [c for c in candles if c.timestamp > order_candle.timestamp][:5]
+            window_candles = prev_candles + next_candles
 
             if len(next_candles) < 5:
                 order_type = "Neutral"  
             else:
                 
-                next_highs = [c.high for c in next_candles]
-                next_lows = [c.low for c in next_candles]
+                window_highs = [c.high for c in window_candles]
+                window_lows = [c.low for c in window_candles]
 
                 # Logic for determining Buy/Sell
-                if order_candle.low < min(next_lows):
+                if order_candle.low < min(window_lows):
                     order_type = "buy"
-                elif order_candle.high > max(next_highs):
+                elif order_candle.high > max(window_highs):
                     order_type = "sell"
                 else:
                     order_type = "Neutral"
