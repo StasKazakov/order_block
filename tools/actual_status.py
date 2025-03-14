@@ -73,7 +73,6 @@ async def get_actual_status(timeframe):
 
         df_filtered_signals = df_signals[df_signals['dataframe'] == timeframe]
 
-        actual_status = 0
         
         for _, row in df_filtered_signals.iterrows():
             if row['signals'] != 0:
@@ -81,43 +80,45 @@ async def get_actual_status(timeframe):
             else:
                 actual_status = 0
 
+        print(f"Actual status {timeframe}: {actual_status}")
+
         stoch = await get_last_stach(timeframe)
 
 
-        data.append({
-                "timeframe": timeframe,
-                "tm_MAX_bull": tm_MAX_bull,  
-                "tm_MIN_bull": tm_MIN_bull,  
-                "tm_MAX_bear": tm_MAX_bear,
-                "tm_MIN_bear": tm_MIN_bear,
-                "order_bull": order_bull,   
-                "order_bear": order_bear,   
-                "tm_distance": tm_distance,  
-                "actual_status": actual_status,
-                "stoch": stoch 
-            })
-        
-        df_actual_status = pd.DataFrame(data)
+        # Creating DataFrame for insertion
+        df_actual_status = pd.DataFrame([{
+            "timeframe": timeframe,
+            "tm_MAX_bull": tm_MAX_bull,
+            "tm_MIN_bull": tm_MIN_bull,
+            "tm_MAX_bear": tm_MAX_bear,
+            "tm_MIN_bear": tm_MIN_bear,
+            "order_bull": order_bull,
+            "order_bear": order_bear,
+            "tm_distance": tm_distance,
+            "actual_status": actual_status,
+            "stoch": stoch
+        }])
 
+        print(f"Dataframe actual_status: {df_actual_status}")
 
-        # Writing data to database.
-        await conn.execute(f"""
-            INSERT INTO {table_name} 
-            (timeframe, tm_MAX_bull, tm_MIN_bull, tm_MAX_bear, tm_MIN_bear, 
-            order_bull, order_bear, tm_distance, actual_status, stoch) 
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-            ON CONFLICT (timeframe) DO UPDATE SET 
-                tm_MAX_bull = EXCLUDED.tm_MAX_bull,
-                tm_MIN_bull = EXCLUDED.tm_MIN_bull,
-                tm_MAX_bear = EXCLUDED.tm_MAX_bear,
-                tm_MIN_bear = EXCLUDED.tm_MIN_bear,
-                order_bull = EXCLUDED.order_bull,
-                order_bear = EXCLUDED.order_bear,
-                tm_distance = EXCLUDED.tm_distance,
-                actual_status = EXCLUDED.actual_status,
-                stoch = EXCLUDED.stoch
-        """, timeframe, tm_MAX_bull, tm_MIN_bull, tm_MAX_bear, tm_MIN_bear,
-           order_bull, order_bear, tm_distance, actual_status, stoch)
+        # Writing DataFrame to database (inserting or updating)
+        for _, row in df_actual_status.iterrows():
+            await conn.execute(f"""
+                INSERT INTO {table_name} 
+                (timeframe, tm_MAX_bull, tm_MIN_bull, tm_MAX_bear, tm_MIN_bear, 
+                order_bull, order_bear, tm_distance, actual_status, stoch) 
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                ON CONFLICT (timeframe) DO UPDATE SET 
+                    tm_MAX_bull = EXCLUDED.tm_MAX_bull,
+                    tm_MIN_bull = EXCLUDED.tm_MIN_bull,
+                    tm_MAX_bear = EXCLUDED.tm_MAX_bear,
+                    tm_MIN_bear = EXCLUDED.tm_MIN_bear,
+                    order_bull = EXCLUDED.order_bull,
+                    order_bear = EXCLUDED.order_bear,
+                    tm_distance = EXCLUDED.tm_distance,
+                    actual_status = EXCLUDED.actual_status,
+                    stoch = EXCLUDED.stoch
+            """, *row)
         
     except Exception as e:
             print(f"⚠️ Error in get actual status {timeframe}: {e}")
