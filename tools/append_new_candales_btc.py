@@ -59,7 +59,8 @@ async def append_new_candle():
         for timeframe in timeframes:
             try:
                 ohlcv = exchange.fetch_ohlcv(currency_pair, timeframe)
-                last_candle = ohlcv[-1]  
+                last_candle = ohlcv[-1]
+                print(f"🔷 Last candle {timeframe}: {last_candle}")  
                 df_candle = pd.DataFrame([last_candle], columns=["timestamp", "open", "high", "low", "close", "volume"])
                 df_candle["timestamp"] = pd.to_datetime(df_candle["timestamp"], unit="ms")
                 await save_candle_to_db(timeframe, df_candle)

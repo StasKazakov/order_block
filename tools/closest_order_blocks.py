@@ -5,6 +5,7 @@ from core.db import get_connection, close_connection
 from core.setings import timeframes
 
 async def get_closest_orderblocks():
+    print("🔍 get_closest_orderblocks started")
     
     conn = await get_connection()
 

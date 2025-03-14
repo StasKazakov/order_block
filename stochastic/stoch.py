@@ -50,7 +50,7 @@ async def calculate_stoch(timeframe):
         return df_stoch
     
     except Exception as e:
-            print(f"⛔ Error fetching data for {timeframe}: {e}")
+            print(f"⚠️  Error calculate stoch {timeframe}: {e}")
     
     await close_connection(conn)
 

@@ -7,6 +7,8 @@ from core.db import get_connection, close_connection
 
 
 async def actual_order_blocks(timeframe):
+
+    print(f"🔍 actual_order_blocks started with timeframe: {timeframe}")
     conn = await get_connection()
 
     try:
@@ -26,10 +28,6 @@ async def actual_order_blocks(timeframe):
         df['dataframe'] = timeframe
         df['currency'] = 'BTC/USDT'
         
-        # Calculating size of order blocks.
-        # all_data['size'] = all_data.apply(
-        # lambda row: (row['high'] - row['low']) / row['high'] * 100 if row['type'] == 'buy' else (row['high'] - row['low']) / row['low'] * 100 
-        # if row['type'] == 'sell' else None, axis=1)
 
         def calculate_size(row):
             if row['type'] == 'buy':
@@ -50,7 +48,7 @@ async def actual_order_blocks(timeframe):
         """, records)
     
     except Exception as e:
-            print(f" Error fetching data for {timeframe}: {e}")
+            print(f"⚠️  Error in actual orderblocks {timeframe}: {e}")
 
     await close_connection(conn)
 

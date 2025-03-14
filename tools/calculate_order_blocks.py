@@ -9,6 +9,7 @@ from asyncpg.exceptions import PostgresError
 
 # Get data from database.
 async def calculate_order_blocks(timeframe):
+    print(f"🔍 calculate_order_blocks started with timeframe: {timeframe}")
 
     conn = await get_connection()
     try: 

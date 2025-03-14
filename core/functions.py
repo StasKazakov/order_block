@@ -15,7 +15,8 @@ async def get_current_price():
     
     exchange = ccxt_async.binance({"options": {"defaultType": "future"}})  
     try:
-        ticker = await exchange.fetch_ticker("BTC/USDT")  
+        ticker = await exchange.fetch_ticker("BTC/USDT")
+        print(f"💵 Current BTC price: {ticker["last"]}")  
         return ticker["last"], ticker["timestamp"]
     except Exception as e:
         print(f"⚠️  Error fetching price: {e}")
@@ -36,8 +37,8 @@ async def delete_broken_order_block(signal):
         
         # Find matching rows where both 'dataframe' and 'type' match
         df_broken_order_block = df_closest_orderblocks[
-            (df_closest_orderblocks["dataframe"].values == signal["dataframe"].values) & 
-            (df_closest_orderblocks["type"].values == signal["type"].values)
+            (df_closest_orderblocks["dataframe"] == signal["dataframe"].iloc[0]) & 
+            (df_closest_orderblocks["type"] == signal["type"].iloc[0])
         ]
         
         if not df_broken_order_block.empty:
@@ -46,7 +47,11 @@ async def delete_broken_order_block(signal):
             DELETE FROM closest_orderblocks 
             WHERE dataframe = $1 AND type = $2
             """
-            await conn.execute(delete_query, signal["dataframe"].iloc[0], signal["type"].iloc[0])
+            await conn.execute(
+                 delete_query, 
+                 signal["dataframe"].iloc[0], 
+                 signal["type"].iloc[0]
+                )
             
         return df_broken_order_block
     
@@ -100,10 +105,13 @@ async def get_new_order_block_after_broken(df_broken_order_block):
         
 
 async def refresh_order_block_after_broken(signal):
-    df_broken_order_block = await delete_broken_order_block(signal)
-    
-    if not df_broken_order_block.empty:
-        await get_new_order_block_after_broken(df_broken_order_block)
+    try:
+        df_broken_order_block = await delete_broken_order_block(signal)
+        
+        if not df_broken_order_block.empty:
+            await get_new_order_block_after_broken(df_broken_order_block)
+    except Exception as e:
+            print(f"⚠️ Error in refresh orderblock after broken: {e}")
 
 
 async def refresh_order_block_after_new_candle(timeframe):

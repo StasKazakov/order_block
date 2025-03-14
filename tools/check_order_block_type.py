@@ -9,6 +9,7 @@ from core.db import get_connection, close_connection
 
 # Connecting to the database
 async def check_order_block(timeframe):
+    print(f"🔍 check_order_block started with timeframe: {timeframe}")
 
     conn = await get_connection()
 

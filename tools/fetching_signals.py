@@ -40,8 +40,8 @@ async def fetching_signals():
 
                 df_signals["signals"] = df_signals.apply(
                     lambda row: -11 if row["type"] == "buy" and btc_current_price < row["low"] else
-                            11 if row["type"] == "sell" and btc_current_price > row["high"] else
-                            row["signals"] if "signals" in df_signals.columns else None, 
+                                11 if row["type"] == "sell" and btc_current_price > row["high"] else
+                                row["signals"], 
                     axis=1
                 )
                 

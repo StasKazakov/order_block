@@ -16,7 +16,7 @@ async def clean_database():
 
             drop_query = f"DROP TABLE IF EXISTS {table_name} CASCADE;"
             await conn.execute(drop_query)
-            print(f"⚠️ Table {table_name} deleted.")
+            print(f"⚠️  Table {table_name} deleted.")
         
     except Exception as e:
         print(f"⛔ Error cleaning database: {e}")
