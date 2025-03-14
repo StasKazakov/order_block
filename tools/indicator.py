@@ -10,7 +10,7 @@ async def create_indicator(timeframe):
     try:
 
         table_name = f'ACTUAL_STATUS_{timeframe}'
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        timestamp = datetime.now().replace(microsecond=0)
 
         await conn.execute(f"""
             CREATE TABLE IF NOT EXISTS {table_name} (
@@ -61,9 +61,9 @@ async def create_indicator(timeframe):
         stop_loss = 0
 
         if trade_status == -1:
-            stop_loss = df_actual_status["tm_MAX_bear"]
+            stop_loss = df_actual_status["tm_MAX_bear"].iloc[0]
         elif trade_status == 1: 
-            stop_loss = df_actual_status["tm_MIN_bull"]
+            stop_loss = df_actual_status["tm_MIN_bull"].iloc[0]
         
         
         df_indicator['stop_loss'] = [stop_loss]
@@ -71,19 +71,19 @@ async def create_indicator(timeframe):
         take_profit = 0
 
         if trade_status == -1:
-            take_profit = df_actual_status["tm_MAX_bull"]
+            take_profit = df_actual_status["tm_MAX_bull"].iloc[0]
         elif trade_status == 1: 
-            take_profit = df_actual_status["tm_MIN_bear"]
+            take_profit = df_actual_status["tm_MIN_bear"].iloc[0]
 
         df_indicator['take_profit'] = [take_profit]
 
-        if trade_status != 0:
-            records = df_indicator.to_dict(orient="records")
-            query_insert = f"""
-                INSERT INTO {table_name} (timestamp, currency, timeframe, trade_status, stop_loss, take_profit)
-                VALUES ($1, $2, $3, $4, $5, $6)
-            """
-            await conn.executemany(query_insert, [tuple(d.values()) for d in records])
+        
+        records = df_indicator.to_dict(orient="records")
+        query_insert = f"""
+            INSERT INTO {table_name} (timestamp, currency, timeframe, trade_status, stop_loss, take_profit)
+            VALUES ($1, $2, $3, $4, $5, $6)
+        """
+        await conn.executemany(query_insert, [tuple(d.values()) for d in records])
     
     except Exception as e:
             print(f"⚠️ Error in indicator {timeframe}: {e}")

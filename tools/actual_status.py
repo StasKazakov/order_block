@@ -80,7 +80,7 @@ async def get_actual_status(timeframe):
             else:
                 actual_status = 0
 
-        print(f"Actual status {timeframe}: {actual_status}")
+        print(f"🔶 Actual status {timeframe}: {actual_status}")
 
         stoch = await get_last_stach(timeframe)
 
@@ -99,7 +99,6 @@ async def get_actual_status(timeframe):
             "stoch": stoch
         }])
 
-        print(f"Dataframe actual_status: {df_actual_status}")
 
         # Writing DataFrame to database (inserting or updating)
         for _, row in df_actual_status.iterrows():
