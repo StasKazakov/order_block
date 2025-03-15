@@ -72,16 +72,12 @@ async def engine():
         print(f"✅ Calculated actual status successfull!")
 
         # Calculating indicator
-        async def calculate_indicator_periodically():
-            while True:
-                for timeframe in timeframes:
-                    await create_indicator(timeframe)
+        
+        for timeframe in timeframes:
+            await create_indicator(timeframe)
 
-                print(f"📈 Calculated indicator successfully!")
-                await asyncio.sleep(30)
-
-        task_calculate_indicator = asyncio.create_task(calculate_indicator_periodically())
-
+        print(f"📈 Calculated indicator successfully!")
+                
         # Fetching new candles
         task_append_new_candle = asyncio.create_task(append_new_candle())
         
@@ -89,7 +85,6 @@ async def engine():
 
         while True:
             await asyncio.sleep(10)
-
 
     # Keep the main thread active until there is a keyboard interrupt (Ctrl+C)
     except asyncio.CancelledError:
@@ -109,9 +104,6 @@ async def engine():
         if "task_append_new_candle" in locals():
             task_append_new_candle.cancel()
             tasks.append(task_append_new_candle)
-        if "task_calculate_indicator" in locals():
-            task_calculate_indicator.cancel()
-            tasks.append(task_calculate_indicator)
 
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)

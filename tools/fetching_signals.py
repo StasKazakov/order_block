@@ -46,11 +46,13 @@ async def fetching_signals():
                 )
                 
                 broken_order_block_signals = df_signals[df_signals["signals"].isin([-11, 11])]
+                
 
                 # Delete broken order block from closest orderblocks and last_orderblocks, and add new orderblock
                 # from last_orderblocks to closest orderblocks.
                 if not broken_order_block_signals.empty:
                     await refresh_order_block_after_broken(broken_order_block_signals)
+                    
 
                 for _, row in df_signals.iterrows():
                     await conn.execute("""
@@ -80,7 +82,6 @@ async def fetching_signals():
                 )
                 """)
 
-                
                 time.sleep(15)
             except Exception as e:
                 print(f"⚠️ Error fetching signals: {e}")

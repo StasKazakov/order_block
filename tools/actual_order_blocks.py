@@ -15,7 +15,6 @@ async def actual_order_blocks(timeframe):
         query_check = "SELECT COUNT(*) FROM last_orderblocks WHERE dataframe = $1"
         count = await conn.fetchval(query_check, timeframe)
         
-        # Если записи есть, удаляем их
         if count > 0:
             await conn.execute("DELETE FROM last_orderblocks WHERE dataframe = $1", timeframe)
 

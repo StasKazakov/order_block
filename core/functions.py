@@ -26,25 +26,26 @@ async def get_current_price():
     
 
 
-async def delete_broken_order_block(signal): 
+async def delete_broken_order_block(signal):
+    print('❌ Deleting order block') 
     conn = await get_connection()
     try:
-        # Load the closest_orderblocks table into a DataFrame
-        query = "SELECT * FROM closest_orderblocks"
+        # Load the last orderblocks table into a DataFrame
+        query = "SELECT * FROM last_orderblocks"
         rows = await conn.fetch(query)  
         
-        df_closest_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
+        df_last_orderblocks = pd.DataFrame(rows, columns=["timestamp", "high", "low", "type", "dataframe", "currency", "size"])
         
         # Find matching rows where both 'dataframe' and 'type' match
-        df_broken_order_block = df_closest_orderblocks[
-            (df_closest_orderblocks["dataframe"] == signal["dataframe"].iloc[0]) & 
-            (df_closest_orderblocks["type"] == signal["type"].iloc[0])
+        df_broken_order_block = df_last_orderblocks[
+            (df_last_orderblocks["dataframe"] == signal["dataframe"].iloc[0]) & 
+            (df_last_orderblocks["type"] == signal["type"].iloc[0])
         ]
         
         if not df_broken_order_block.empty:
             # Delete matching rows from the database
             delete_query = """
-            DELETE FROM closest_orderblocks 
+            DELETE FROM last_orderblocks 
             WHERE dataframe = $1 AND type = $2
             """
             await conn.execute(
@@ -63,6 +64,7 @@ async def delete_broken_order_block(signal):
 
 async def get_new_order_block_after_broken(df_broken_order_block):
     conn = await get_connection()
+    print("🔍 Get new order block after broken")
         
     try:
         # Load all order blocks
@@ -105,6 +107,7 @@ async def get_new_order_block_after_broken(df_broken_order_block):
         
 
 async def refresh_order_block_after_broken(signal):
+    print("〽️ Refreshing order block after broken")
     try:
         df_broken_order_block = await delete_broken_order_block(signal)
         
@@ -120,6 +123,7 @@ async def refresh_order_block_after_new_candle(timeframe):
         await check_order_block(timeframe)
         await actual_order_blocks(timeframe)
         await get_closest_orderblocks()
+        
     except Exception as e:
             print(f"⚠️ Error in refresh order block after new candle: {e}")
 

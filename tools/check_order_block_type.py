@@ -113,12 +113,6 @@ async def check_order_block(timeframe):
 
         order_blocks = order_blocks[-10:]
 
-        # Creating a DataFrame from a list of order blocks
-        order_blocks_df = pd.DataFrame.from_records(
-            [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks],
-            columns=['timestamp', 'high', 'low', 'type']
-        )
-
         # Writing order_blocks in database.
         records = [(ob.timestamp, ob.high, ob.low, ob.type) for ob in order_blocks]
 

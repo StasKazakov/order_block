@@ -4,6 +4,9 @@ from core.setings import timeframes, currency_pair, table_names, db_filename
 from core.functions import refresh_order_block_after_new_candle
 from stochastic.stoch import calculate_stoch
 from core.db import get_connection, close_connection
+from tools.actual_status import get_actual_status
+from tools.indicator import create_indicator
+from stochastic.stoch import calculate_stoch
 import asyncio
 
 async def append_new_candle():
@@ -46,8 +49,14 @@ async def append_new_candle():
                 """, new_timestamp, df_candle.iloc[0]["open"], df_candle.iloc[0]["high"], 
                     df_candle.iloc[0]["low"], df_candle.iloc[0]["close"], df_candle.iloc[0]["volume"])
 
-                await calculate_stoch(timeframe)
+                # We need refresh orderblocks after getting new candle.
                 print(f"🟢 New candle {timeframe} append.")
+                await refresh_order_block_after_new_candle(timeframe)
+                await calculate_stoch(timeframe)
+                await get_actual_status(timeframe)
+                await create_indicator(timeframe)
+                
+                
     
         except Exception as e:
             print(f"⚠️ Error in append new candle: {e}")
@@ -59,18 +68,15 @@ async def append_new_candle():
         for timeframe in timeframes:
             try:
                 ohlcv = exchange.fetch_ohlcv(currency_pair, timeframe)
-                last_candle = ohlcv[-1]
-                print(f"🔷 Last candle {timeframe}: {last_candle}")  
+                last_candle = ohlcv[-1] 
                 df_candle = pd.DataFrame([last_candle], columns=["timestamp", "open", "high", "low", "close", "volume"])
                 df_candle["timestamp"] = pd.to_datetime(df_candle["timestamp"], unit="ms")
                 await save_candle_to_db(timeframe, df_candle)
-                # We need refresh orderblocks after getting new candle.
-                await refresh_order_block_after_new_candle(timeframe)
 
             except Exception as e:
                 print(f"⚠️ Error in loop fetching new candle {timeframe}: {e}")
         
-    await asyncio.sleep(10)
+        await asyncio.sleep(10)
     
 
 if __name__ == "__main__":

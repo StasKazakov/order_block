@@ -5,7 +5,7 @@ from core.db import get_connection, close_connection
 import asyncio
 
 async def create_indicator(timeframe):
-
+    print(f"📈 Calculating indicator: {timeframe}")
     conn = await get_connection()
     try:
 
