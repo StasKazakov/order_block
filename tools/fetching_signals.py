@@ -82,7 +82,6 @@ async def fetching_signals():
                 )
                 """)
 
-                time.sleep(15)
             except Exception as e:
                 print(f"⚠️ Error fetching signals: {e}")
             finally:
