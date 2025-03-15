@@ -73,6 +73,16 @@ async def engine():
 
         # Calculating indicator
         
+        async def calculate_indicator_periodically():
+             while True:
+                 for timeframe in timeframes:
+                     await create_indicator(timeframe)
+ 
+                 print(f"📈 Calculated indicator successfully!")
+                 await asyncio.sleep(30)
+ 
+        task_calculate_indicator = asyncio.create_task(calculate_indicator_periodically())
+        
         for timeframe in timeframes:
             await create_indicator(timeframe)
 
@@ -94,7 +104,6 @@ async def engine():
         print("⛔ Fetching signals stopped manually.")
 
     finally:
-        
         print("🔄 Cancelling background tasks...")
 
         tasks = []
@@ -104,6 +113,9 @@ async def engine():
         if "task_append_new_candle" in locals():
             task_append_new_candle.cancel()
             tasks.append(task_append_new_candle)
+        if "task_calculate_indicator" in locals():
+            task_calculate_indicator.cancel()
+            tasks.append(task_calculate_indicator)
 
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
